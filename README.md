@@ -24,11 +24,13 @@ Most of us own a drawer full of makeup and still wonder *"what can I actually do
 - 🛍️ **Shopping list** for what each look is still missing
 - 🏷️ **Filters** by occasion: Everyday, Work, Date night, Evening, Party and more
 - 💾 Remembers your bag between visits (stored only in your browser)
-- 📦 **One single HTML file**, no frameworks, no build step, no tracking
+- 🌙 **Light and dark mode**: follows your device setting, or switch with one tap
+- 📱 Works on iPhone, Android and desktop. Add it to your home screen like an app
+- 📦 **One single HTML file** to use, with no frameworks, no tracking and no internet needed
 
-| Pick your products | Get your look | Shades for your skin |
-|---|---|---|
-| ![Home](docs/screenshot-home.jpg) | ![Look card](docs/screenshot-look.jpg) | ![Shade guide](docs/screenshot-shades.jpg) |
+| Pick your products | Get your look | Shades for your skin | On your phone |
+|---|---|---|---|
+| ![Home](docs/screenshot-home.jpg) | ![Look card](docs/screenshot-look.jpg) | ![Shade guide](docs/screenshot-shades.jpg) | ![Mobile](docs/screenshot-mobile.jpg) |
 
 ## Run it yourself
 
@@ -56,12 +58,32 @@ Skin tone doesn't change the ranking: it tailors the **shades** suggested for ea
 
 Ideas and pull requests are welcome! Open an issue to suggest a look.
 
+## Project structure
+
+| Path | What it is |
+|---|---|
+| `src/app.html` | The page: layout, styles and app logic |
+| `src/looks.js` | The looks, skin tones and shade data |
+| `images/` | Sample photos for each look |
+| `vendor/` | Open-source fonts and design tokens, with their licenses |
+| `build.ps1` | Bundles everything into one offline `index.html` |
+| `index.html` | **Generated.** Don't edit it by hand |
+
+After changing anything in `src/`, rebuild:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1
+```
+
 ## Contributing
 
-Adding a look is just one object in the `LOOKS` array in `index.html`: its name, steps, extras and a tip. Add shades for it in `LOOK_SHADES`, and you're done.
+Adding a look is just one object in the `LOOKS` array in `src/looks.js`: its name, steps, extras and a tip. Add its photo as `images/<id>.jpg`, add shades for it in `LOOK_SHADES`, rebuild, and you're done.
 
 ## Credits
 
+- Design tokens: [Open Props](https://github.com/argyleink/open-props) (MIT)
+- Fonts: [Inter](https://github.com/rsms/inter) and [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) (SIL Open Font License 1.1)
+- Icons: paths from [Lucide](https://github.com/lucide-icons/lucide) (ISC)
 - Sample photos from [Unsplash](https://unsplash.com), used under the [Unsplash License](https://unsplash.com/license)
 - Code: [MIT License](LICENSE)
 

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vanity — Look Finder</title>
+<meta name="description" content="Tick the makeup you own and get the looks you can create today, with shades matched to your skin tone.">
+<meta name="theme-color" content="#f5f5f7" id="themeColor">
+<script>
+  // Set the theme before the page draws, so there's no flash of the wrong colors.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("vanity-theme"); } catch (e) {}
+    if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<meta property="og:title" content="Vanity: makeup look finder">
+<meta property="og:description" content="Tick the makeup you own. Get your top 3 looks with steps, a shopping list and shades for your skin tone.">
+<meta property="og:image" content="https://vinzjs-23.github.io/vanity-look-finder/docs/screenshot-home.jpg">
+<meta property="og:url" content="https://vinzjs-23.github.io/vanity-look-finder/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Vanity">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23be185d'/><text x='32' y='45' font-family='Arial' font-weight='700' font-size='36' fill='white' text-anchor='middle'>V</text></svg>">
+<!-- Design tokens: Open Props (MIT) https://github.com/argyleink/open-props -->
+<style>/*__OPEN_PROPS__*/</style>
+<!-- Fonts: Inter and Plus Jakarta Sans (SIL Open Font License 1.1) -->
+<style>/*__FONTS__*/</style>
+<style>
+  :root {
+    --bg: #f5f5f7; --surface: #ffffff; --surface-2: #f1f1f4; --line: #e7e7ec;
+    --text: #18181b; --text-2: #55555f; --text-3: #8b8b96;
+    --accent: #be185d; --accent-hover: #a3134f; --accent-soft: #fdf2f7; --accent-line: #f5c6da;
+    --ok: #15803d; --ok-soft: #effbf3; --warn: #b45309; --warn-soft: #fff8eb;
+    --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+    --r-sm: 10px; --r: 16px; --r-lg: 20px;
+    --shadow-color: 240 10% 20%; --shadow-strength: 2%;
+    --bar-bg: rgb(245 245 247 / .82); --chip-hover: #e9e9ee; --surface-0: rgb(255 255 255 / 0);
+    --disabled: #d4d4da; --disabled-text: #fff; --ok-text: #14532d; --warn-text: #78350f;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e0e11; --surface: #17171b; --surface-2: #222228; --line: #2a2a31;
+    --text: #f4f4f5; --text-2: #b3b3bd; --text-3: #82828d;
+    --accent: #ec5c96; --accent-hover: #f27aa9; --accent-soft: rgb(236 92 150 / .14); --accent-line: rgb(236 92 150 / .38);
+    --ok: #4ade80; --ok-soft: rgb(74 222 128 / .12); --warn: #fbbf24; --warn-soft: rgb(251 191 36 / .12);
+    --bar-bg: rgb(14 14 17 / .78); --chip-hover: #2b2b32; --surface-0: rgb(23 23 27 / 0);
+    --disabled: #2f2f36; --disabled-text: #7b7b86; --ok-text: #bbf7d0; --warn-text: #fde68a;
+    --shadow-color: 240 30% 2%; --shadow-strength: 30%;
+    color-scheme: dark;
+  }
+  body, .card, .chip, .seg button, .bar { transition: background-color .25s, border-color .25s, color .25s; }
+  .theme-btn { width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); display: grid; place-items: center; cursor: pointer; transition: color .15s, border-color .15s, transform .2s var(--ease-spring-3); }
+  .theme-btn:hover { color: var(--text); border-color: var(--text-3); }
+  .theme-btn:active { transform: scale(.92); }
+  .theme-btn .sun { display: none; }
+  :root[data-theme="dark"] .theme-btn .sun { display: block; }
+  :root[data-theme="dark"] .theme-btn .moon { display: none; }
+  .bar-right { display: flex; align-items: center; gap: 12px; }
+  :root[data-theme="dark"] .tone .dot, :root[data-theme="dark"] .shade i { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); }
+  :root[data-theme="dark"] .tone.on .dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 15px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  svg.i { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Top bar */
+  .bar { position: sticky; top: 0; z-index: 20; background: var(--bar-bg); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid var(--line); }
+  .bar-in { max-width: 1160px; margin: 0 auto; padding: 0 var(--size-5); height: 60px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 18px var(--font-head); letter-spacing: -.3px; }
+  .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 16px; }
+  .steps-nav { display: flex; gap: 6px; font-size: 13px; color: var(--text-3); }
+  .steps-nav span { padding: 6px 12px; border-radius: 999px; }
+  .steps-nav span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); font-weight: 600; }
+
+  .hero { max-width: 1160px; margin: 0 auto; padding: var(--size-8) var(--size-5) var(--size-5); }
+  h1 { font: 800 clamp(30px, 4.6vw, 44px)/1.1 var(--font-head); letter-spacing: -1.2px; margin: 0 0 10px; max-width: 640px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lead { color: var(--text-2); font-size: 17px; margin: 0; max-width: 560px; }
+
+  main { max-width: 1160px; margin: 0 auto; padding: var(--size-3) var(--size-5) var(--size-10); display: grid; grid-template-columns: minmax(0, 440px) minmax(0, 1fr); gap: var(--size-5); align-items: start; }
+  @media (max-width: 920px) { main { grid-template-columns: minmax(0, 1fr); } .steps-nav { display: none; } }
+  .panel { min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: var(--size-4); min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-2); }
+  .card-pad { padding: var(--size-5); }
+  .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; margin-bottom: var(--size-3); }
+  h2 { font: 700 17px var(--font-head); margin: 0; letter-spacing: -.2px; white-space: nowrap; }
+  .hint { font-size: 13px; color: var(--text-3); }
+
+  /* Skin tone */
+  .tones { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: var(--size-2); }
+  .tone { background: none; border: 0; padding: 6px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; border-radius: var(--r-sm); }
+  .tone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tone .dot { width: 40px; height: 40px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); transition: transform .2s var(--ease-spring-3); }
+  .tone small { font-size: 12px; color: var(--text-2); }
+  .tone:hover .dot { transform: scale(1.06); }
+  .tone.on .dot { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  .tone.on small { color: var(--text); font-weight: 600; }
+  .row-lbl { display: flex; justify-content: space-between; align-items: center; margin-top: var(--size-4); margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface-2); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 8px 0; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--text-2); cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); font-weight: 600; }
+  .why { font-size: 12px; color: var(--text-3); margin-top: 8px; }
+
+  /* Bag */
+  .tools { display: flex; gap: 6px; }
+  .btn-ghost { white-space: nowrap; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 500; color: var(--text-2); cursor: pointer; transition: border-color .15s, color .15s; }
+  .btn-ghost:hover { border-color: var(--text-3); color: var(--text); }
+  .cat { padding: var(--size-4) 0; border-top: 1px solid var(--line); }
+  .cat:first-of-type { border-top: 0; padding-top: var(--size-2); }
+  .cat-h { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--text-2); }
+  .cat-h span { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--text-3); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent; background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 7px 13px; font-size: 14px; cursor: pointer; user-select: none; transition: background .15s, border-color .15s, color .15s; }
+  .chip:hover { background: var(--chip-hover); }
+  .chip svg.i { width: 14px; height: 14px; stroke-width: 2.6; display: none; }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent); font-weight: 500; }
+  .chip.on svg.i { display: block; }
+  .cta-wrap { position: sticky; bottom: 0; padding: var(--size-3) var(--size-5) var(--size-4); background: linear-gradient(var(--surface-0), var(--surface) 30%); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  .cta { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 20px -8px rgb(190 24 93 / .55); transition: background .15s, transform .15s var(--ease-3); }
+  .cta:hover:not(:disabled) { background: var(--accent-hover); }
+  .cta:active:not(:disabled) { transform: scale(.985); }
+  .cta:disabled { background: var(--disabled); color: var(--disabled-text); box-shadow: none; cursor: not-allowed; }
+  .cta-hint { text-align: center; font-size: 12px; color: var(--text-3); margin-top: 8px; }
+
+  /* Results */
+  .sticky { position: sticky; top: 76px; }
+  @media (max-width: 920px) { .sticky { position: static; } }
+  .filter { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 0 calc(var(--size-5) * -1) var(--size-3); padding-inline: var(--size-5); scrollbar-width: none; }
+  .filter::-webkit-scrollbar { display: none; }
+  .filter .chip { white-space: nowrap; font-size: 13px; padding: 6px 12px; }
+  .filter .chip.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+  .filter .chip.on svg.i { display: none; }
+  .results { display: flex; flex-direction: column; gap: var(--size-3); }
+  .empty { text-align: center; padding: var(--size-9) var(--size-5); color: var(--text-2); }
+  .empty .ico { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin: 0 auto var(--size-3); }
+  .empty .ico svg.i { width: 26px; height: 26px; }
+  .empty b { display: block; color: var(--text); font: 700 17px var(--font-head); margin-bottom: 4px; }
+
+  .look { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface); animation: rise .35s var(--ease-out-3) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .look:nth-child(3) { animation-delay: .05s; } .look:nth-child(4) { animation-delay: .1s; }
+  .photo { position: relative; aspect-ratio: 16 / 10; background: var(--surface-2) center 30% / cover no-repeat; cursor: pointer; }
+  .look:not(.open) .photo { display: none; }
+  .badge { position: absolute; top: 12px; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: rgb(255 255 255 / .92); backdrop-filter: blur(8px); color: #18181b; }
+  .badge.rank { left: 12px; } .badge.best { right: 12px; background: var(--accent); color: #fff; }
+  .credit { position: absolute; bottom: 8px; right: 10px; font-size: 10px; color: rgb(255 255 255 / .85); text-shadow: 0 1px 2px rgb(0 0 0 / .5); }
+  .look-head { display: flex; gap: 14px; align-items: center; padding: var(--size-4); cursor: pointer; }
+  .thumb { width: 56px; height: 56px; border-radius: 12px; background: var(--surface-2) center 30% / cover; flex-shrink: 0; }
+  .look.open .thumb { display: none; }
+  .look-title { flex: 1; min-width: 0; }
+  .look-title b { display: block; font: 700 18px/1.25 var(--font-head); letter-spacing: -.3px; }
+  .look-title p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .score { text-align: right; flex-shrink: 0; }
+  .score b { display: block; font: 700 20px var(--font-head); letter-spacing: -.5px; }
+  .score small { font-size: 12px; color: var(--text-3); }
+  .chev { color: var(--text-3); transition: transform .2s var(--ease-3); }
+  .look.open .chev { transform: rotate(180deg); }
+  .meter { height: 4px; background: var(--surface-2); margin: 0 var(--size-4); border-radius: 4px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+  .look:not(.open) .meter { margin-bottom: var(--size-4); }
+  .look-body { padding: var(--size-4); display: none; }
+  .look.open .look-body { display: block; }
+  .meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--text-2); margin-bottom: var(--size-2); }
+  .meta span { display: inline-flex; align-items: center; gap: 5px; }
+  .meta svg.i { width: 15px; height: 15px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); } .pill.no { background: var(--warn-soft); color: var(--warn); }
+  .pill svg.i { width: 13px; height: 13px; stroke-width: 2.6; }
+  h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; color: var(--text-2); margin: var(--size-5) 0 var(--size-2); }
+  ul.steps { list-style: none; margin: 0; padding: 0; }
+  ul.steps li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  ul.steps li:last-child { border-bottom: 0; }
+  .st { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
+  .st svg.i { width: 13px; height: 13px; stroke-width: 3; }
+  li.have .st { background: var(--ok-soft); color: var(--ok); }
+  li.need .st { background: var(--warn-soft); color: var(--warn); }
+  .step-name { font-weight: 600; }
+  .step-prod { color: var(--text-2); }
+  li.need .step-prod { color: var(--warn); }
+  .sub { display: block; font-size: 12px; color: var(--text-3); margin-top: 1px; }
+  .extra { font-size: 13px; color: var(--text-2); margin-top: var(--size-2); }
+  .shades { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .shade { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: var(--surface-2); }
+  .shade i { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .08); }
+  .shade div { font-size: 13px; line-height: 1.3; }
+  .shade small { display: block; font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .5px; }
+  .note { display: flex; gap: 10px; font-size: 13px; color: var(--text-2); padding: 12px; border-radius: 12px; border: 1px solid var(--line); margin-top: var(--size-2); }
+  .note svg.i { color: var(--accent); margin-top: 1px; }
+  .pick-tone { width: 100%; text-align: left; display: flex; gap: 10px; align-items: center; font-size: 14px; padding: 12px; border-radius: 12px; border: 1px dashed var(--accent-line); background: var(--accent-soft); color: var(--accent); cursor: pointer; }
+  .box { display: flex; gap: 12px; padding: 14px; border-radius: 12px; font-size: 14px; margin-top: var(--size-4); }
+  .box b { display: block; margin-bottom: 2px; }
+  .box.ready { background: var(--ok-soft); color: var(--ok-text); } .box.ready svg.i { color: var(--ok); }
+  .box.missing { background: var(--warn-soft); color: var(--warn-text); } .box.missing svg.i { color: var(--warn); }
+  .tip { display: flex; gap: 12px; padding: 14px; border-radius: 12px; font-size: 14px; color: var(--text-2); background: var(--surface-2); margin-top: var(--size-2); }
+  .tip svg.i { color: #ca8a04; }
+  .panel.flash { animation: flash .9s var(--ease-out-3); }
+  @keyframes flash { from { box-shadow: var(--shadow-2), 0 0 0 0 rgb(190 24 93 / .35); } to { box-shadow: var(--shadow-2), 0 0 0 14px rgb(190 24 93 / 0); } }
+  footer { text-align: center; font-size: 12px; color: var(--text-3); padding: 0 var(--size-5) var(--size-8); }
+  footer a { color: var(--text-2); }
+  @media (max-width: 520px) {
+    .hero { padding-top: var(--size-6); }
+    .card-pad { padding: var(--size-4); }
+    .cta-wrap { padding-inline: var(--size-4); }
+    main { padding-inline: var(--size-3); }
+    .tone .dot { width: 36px; height: 36px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="bar"><div class="bar-in">
+  <div class="brand"><span class="mark">V</span>Vanity</div>
+  <div class="bar-right">
+    <div class="steps-nav"><span class="on" id="nav1">1 · Your bag</span><span id="nav2">2 · Your looks</span></div>
+    <button class="theme-btn" id="themeBtn" aria-label="Switch to dark mode" title="Switch to dark mode">
+      <svg class="i moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      <svg class="i sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+    </button>
+  </div>
+</div></div>
+
+<section class="hero">
+  <h1>Find looks for the makeup <em>you already own.</em></h1>
+  <p class="lead">Choose your skin tone and products. Get your top 3 looks, step by step, with shades matched to your skin.</p>
+</section>
+
+<main>
+  <div class="col">
+    <section class="card card-pad">
+      <div class="card-head"><h2>Skin tone</h2><span class="hint">For shade suggestions</span></div>
+      <div class="tones" id="tones"></div>
+      <div class="row-lbl">Undertone <span class="hint" style="font-weight:400">Optional</span></div>
+      <div class="seg" id="under"></div>
+      <div class="why">Veins look blue → cool. Green → warm. A mix → neutral.</div>
+    </section>
+
+    <section class="card">
+      <div class="card-pad" style="padding-bottom:0">
+        <div class="card-head"><h2>Your makeup bag</h2>
+          <div class="tools">
+            <button class="btn-ghost" data-preset="basic">Starter kit</button>
+            <button class="btn-ghost" data-preset="none">Clear</button>
+          </div>
+        </div>
+        <div id="inventory"></div>
+      </div>
+      <div class="cta-wrap">
+        <button class="cta" id="cta" disabled><span>See my looks</span><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="cta-hint" id="ctaHint">Select at least one product</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card card-pad sticky panel" id="resultsPanel">
+    <div class="card-head"><h2>Your looks</h2><span class="hint" id="readyCount"></span></div>
+    <div class="filter" id="filter"></div>
+    <div class="results" id="results"></div>
+  </section>
+</main>
+<footer>Sample photos from <a href="https://unsplash.com">Unsplash</a> · <a href="https://github.com/vinzjs-23/vanity-look-finder">Open source on GitHub</a></footer>
+
+<script>
+// ---------- Icons (paths from Lucide, ISC license: https://github.com/lucide-icons/lucide) ----------
+const ICONS = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  bulb: '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  sparkles: '<path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0l1.58 6.14a2 2 0 0 0 1.44 1.44l6.14 1.58a.5.5 0 0 1 0 .96l-6.14 1.58a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+};
+const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
+
+// ---------- Products ----------
+const CATEGORIES = [
+  { name: "Skin", items: [
+    ["primer", "Primer"], ["foundation", "Foundation"], ["skintint", "Skin tint"],
+    ["concealer", "Concealer"], ["colorcorrector", "Color corrector"], ["powder", "Setting powder"],
+    ["settingspray", "Setting spray"]
+  ]},
+  { name: "Sculpt & glow", items: [
+    ["contour", "Contour"], ["bronzer", "Bronzer"], ["powderblush", "Powder blush"],
+    ["creamblush", "Cream blush"], ["highlighter", "Highlighter"]
+  ]},
+  { name: "Eyes", items: [
+    ["neutralshadow", "Neutral palette"], ["colorshadow", "Colorful shadow"],
+    ["darkshadow", "Dark shadow"], ["shimmer", "Shimmer / glitter"],
+    ["pencilliner", "Pencil liner"], ["liquidliner", "Liquid liner"],
+    ["mascara", "Mascara"], ["lashes", "False lashes"], ["brow", "Brow pencil"], ["browgel", "Brow gel"]
+  ]},
+  { name: "Lips", items: [
+    ["lipliner", "Lip liner"], ["nudelip", "Nude lipstick"], ["boldlip", "Red lipstick"],
+    ["darklip", "Berry lipstick"], ["gloss", "Lip gloss"], ["balm", "Lip balm / tint"]
+  ]}
+];
+const NAMES = Object.fromEntries(CATEGORIES.flatMap(c => c.items));
+
+// Sample photos (Unsplash), embedded by build.ps1 so the app works offline
+const PHOTOS = /*__PHOTOS__*/;
+
+/*__LOOKS__*/
+
+// ---------- State ----------
+const KEY = "vanity-owned-v1", TKEY = "vanity-tone-v1";
+let owned = new Set();
+let tone = null, undertone = null;
+try {
+  owned = new Set(JSON.parse(localStorage.getItem(KEY) || "[]"));
+  const t = JSON.parse(localStorage.getItem(TKEY) || "{}"); tone = t.tone || null; undertone = t.undertone || null;
+} catch (e) {}
+let openId = null, tagFilter = "All", revealed = false;
+const save = () => { try {
+  localStorage.setItem(KEY, JSON.stringify([...owned]));
+  localStorage.setItem(TKEY, JSON.stringify({ tone, undertone }));
+} catch (e) {} };
+const PRESETS = {
+  basic: ["foundation", "concealer", "powder", "powderblush", "neutralshadow", "mascara", "brow", "nudelip", "balm"],
+  none: []
+};
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+// ---------- Matching ----------
+function evaluate(look) {
+  const resolve = ([label, options]) => {
+    const have = options.find(p => owned.has(p));
+    return { label, options, have, sub: have && have !== options[0] };
+  };
+  const req = look.required.map(resolve), opt = look.optional.map(resolve);
+  const reqHave = req.filter(s => s.have).length, optHave = opt.filter(s => s.have).length;
+  const subs = req.filter(s => s.sub).length;
+  let score = (reqHave / req.length) * 85 + (opt.length ? (optHave / opt.length) * 15 : 15) - subs * 2;
+  score = Math.max(0, Math.round(score));
+  return { look, req, opt, missing: req.filter(s => !s.have), score, ready: reqHave === req.length };
+}
+
+// ---------- Render ----------
+function renderTones() {
+  document.getElementById("tones").innerHTML = TONES.map(t =>
+    `<button class="tone ${tone === t.id ? "on" : ""}" data-tone="${t.id}" aria-pressed="${tone === t.id}" aria-label="${t.name} skin">
+       <span class="dot" style="background:${t.color}"></span><small>${t.name}</small></button>`).join("");
+  document.getElementById("under").innerHTML = UNDERTONES.map(([id, n]) =>
+    `<button class="${undertone === id ? "on" : ""}" data-under="${id}" aria-pressed="${undertone === id}">${n}</button>`).join("");
+}
+
+function renderInventory() {
+  document.getElementById("inventory").innerHTML = CATEGORIES.map(c => {
+    const n = c.items.filter(([id]) => owned.has(id)).length;
+    return `<div class="cat"><div class="cat-h">${c.name}<span>${n ? `${n} of ${c.items.length}` : ""}</span></div><div class="chips">
+      ${c.items.map(([id, name]) => `<button class="chip ${owned.has(id) ? "on" : ""}" data-id="${id}" aria-pressed="${owned.has(id)}">${icon("check")}${name}</button>`).join("")}
+    </div></div>`;
+  }).join("");
+}
+
+function renderFilter() {
+  const tags = ["All", "Ready now", ...new Set(LOOKS.flatMap(l => l.tags))];
+  document.getElementById("filter").innerHTML = tags.map(t =>
+    `<button class="chip ${t === tagFilter ? "on" : ""}" data-tag="${t}">${t}</button>`).join("");
+}
+
+function shadeGuide(L) {
+  if (!tone) return `<h3>Your shades</h3><button class="pick-tone" data-goto="tones">${icon("palette")}Choose your skin tone to see shades that suit you</button>`;
+  const t = TONES.find(x => x.id === tone);
+  const items = (LOOK_SHADES[L.id] || []).map(([label, key]) => {
+    const [name, hex] = shadeFor(key);
+    return `<div class="shade"><i style="background:${hex}"></i><div><small>${label}</small>${name}</div></div>`;
+  }).join("");
+  return `<h3>Your shades · ${t.name}${undertone ? `, ${undertone}` : ""}</h3>
+    <div class="shades">${items}</div>
+    <div class="note">${icon("info")}<span>${SHADES[tone].note}</span></div>`;
+}
+
+function renderResults() {
+  const el = document.getElementById("results");
+  if (!owned.size) revealed = false;
+  document.getElementById("filter").style.display = revealed ? "" : "none";
+  document.getElementById("nav1").classList.toggle("on", !revealed);
+  document.getElementById("nav2").classList.toggle("on", revealed);
+  const all = LOOKS.map(evaluate).sort((a, b) => b.score - a.score);
+
+  if (!revealed) {
+    document.getElementById("readyCount").textContent = "";
+    el.innerHTML = owned.size
+      ? `<div class="empty"><div class="ico">${icon("sparkles")}</div><b>${plural(owned.size, "product")} selected</b>Tap <strong>See my looks</strong> when you're ready.</div>`
+      : `<div class="empty"><div class="ico">${icon("bag")}</div><b>Start with your makeup bag</b>Select the products you own, or try the starter kit.</div>`;
+    return;
+  }
+  const readyN = all.filter(r => r.ready).length;
+  document.getElementById("readyCount").textContent = `${readyN} ready to wear`;
+
+  let list = all;
+  if (tagFilter === "Ready now") list = all.filter(r => r.ready);
+  else if (tagFilter !== "All") list = all.filter(r => r.look.tags.includes(tagFilter));
+  if (!list.length) { el.innerHTML = `<div class="empty"><div class="ico">${icon("bag")}</div><b>No looks here yet</b>Add a few more products to unlock one.</div>`; return; }
+  list = list.slice(0, 3);
+  if (openId === null || !list.some(r => r.look.id === openId)) openId = list[0].look.id;
+  const topId = all[0].look.id;
+
+  el.innerHTML = list.map((r, idx) => {
+    const L = r.look;
+    const step = s => s.have
+      ? `<li class="have"><span class="st">${icon("check")}</span><span><span class="step-name">${s.label}</span> <span class="step-prod">· ${NAMES[s.have]}</span>${s.sub ? `<span class="sub">Stand-in. Ideally ${NAMES[s.options[0]].toLowerCase()}</span>` : ""}</span></li>`
+      : `<li class="need"><span class="st">${icon("x")}</span><span><span class="step-name">${s.label}</span> <span class="step-prod">· Missing</span><span class="sub">Needs ${s.options.map(p => NAMES[p].toLowerCase()).join(" or ")}</span></span></li>`;
+    const used = new Set(r.req.map(s => s.have));
+    const extras = r.opt.filter(s => s.have && !used.has(s.have));
+    const missingOpt = r.opt.filter(s => !s.have);
+    const open = L.id === openId;
+    return `
+    <article class="look ${open ? "open" : ""}" data-look="${L.id}">
+      <div class="photo look-toggle" role="img" aria-label="Sample of the ${L.name} look" style="background-image:url('${PHOTOS[L.id]}')">
+        <span class="badge rank">#${idx + 1}</span>${L.id === topId ? `<span class="badge best">Best match</span>` : ""}
+        <span class="credit">Sample photo · Unsplash</span>
+      </div>
+      <div class="look-head look-toggle" aria-expanded="${open}">
+        <div class="thumb" style="background-image:url('${PHOTOS[L.id]}')"></div>
+        <div class="look-title"><b>${L.name}</b><p>${L.vibe}</p></div>
+        <div class="score"><b>${r.score}%</b><small>match</small></div>
+        <span class="chev">${icon("chevron")}</span>
+      </div>
+      <div class="meter"><i style="width:${r.score}%"></i></div>
+      <div class="look-body">
+        <div class="meta">
+          <span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? icon("check") + "Ready to wear" : icon("x") + plural(r.missing.length, "product") + " missing"}</span>
+          <span>${icon("clock")}${L.time}</span><span>${L.tags.join(" · ")}</span>
+        </div>
+        <h3>Steps</h3>
+        <ul class="steps">${r.req.map(step).join("")}</ul>
+        ${extras.length ? `<div class="extra">Extra polish with what you own: ${extras.map(s => NAMES[s.have].toLowerCase()).join(", ")}</div>` : ""}
+        ${shadeGuide(L)}
+        ${r.ready
+          ? `<div class="box ready">${icon("sparkles")}<div><b>You have everything for this look</b>${missingOpt.length ? `Optional upgrade: ${missingOpt.map(s => NAMES[s.options[0]].toLowerCase()).join(", ")}` : "Nothing else needed."}</div></div>`
+          : `<div class="box missing">${icon("bag")}<div><b>Shopping list</b>${r.missing.map(s => NAMES[s.options[0]]).join(" · ")}</div></div>`}
+        <div class="tip">${icon("bulb")}<span>${L.tip}</span></div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function renderCta() {
+  const n = owned.size, btn = document.getElementById("cta");
+  btn.disabled = n === 0;
+  btn.firstElementChild.textContent = revealed ? "Update my looks" : "See my looks";
+  document.getElementById("ctaHint").textContent = n === 0
+    ? "Select at least one product"
+    : `${plural(n, "product")} selected` + (tone ? ` · ${TONES.find(t => t.id === tone).name} skin` : " · add your skin tone for shade tips");
+}
+function renderAll() { renderTones(); renderInventory(); renderFilter(); renderResults(); renderCta(); }
+
+// ---------- Theme ----------
+function applyTheme(t, remember) {
+  document.documentElement.dataset.theme = t;
+  document.getElementById("themeColor").setAttribute("content", t === "dark" ? "#0e0e11" : "#f5f5f7");
+  const label = t === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  const btn = document.getElementById("themeBtn");
+  btn.setAttribute("aria-label", label); btn.title = label;
+  if (remember) { try { localStorage.setItem("vanity-theme", t); } catch (e) {} }
+}
+applyTheme(document.documentElement.dataset.theme, false);
+document.getElementById("themeBtn").addEventListener("click", () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true));
+// Follow the device setting until the person picks a theme themselves
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
+  let saved = null; try { saved = localStorage.getItem("vanity-theme"); } catch (err) {}
+  if (!saved) applyTheme(e.matches ? "dark" : "light", false);
+});
+
+// ---------- Events ----------
+document.getElementById("cta").addEventListener("click", () => {
+  if (!owned.size) return;
+  revealed = true; openId = null; renderResults(); renderCta();
+  const panel = document.getElementById("resultsPanel");
+  const y = panel.getBoundingClientRect().top + scrollY - 72;
+  scrollTo({ top: y, behavior: "smooth" });
+  panel.classList.remove("flash"); void panel.offsetWidth; panel.classList.add("flash");
+});
+document.getElementById("tones").addEventListener("click", e => {
+  const b = e.target.closest("[data-tone]"); if (!b) return;
+  tone = tone === b.dataset.tone ? null : b.dataset.tone; save(); renderTones(); renderResults(); renderCta();
+});
+document.getElementById("under").addEventListener("click", e => {
+  const b = e.target.closest("[data-under]"); if (!b) return;
+  undertone = undertone === b.dataset.under ? null : b.dataset.under; save(); renderTones(); renderResults();
+});
+document.getElementById("inventory").addEventListener("click", e => {
+  const b = e.target.closest("[data-id]"); if (!b) return;
+  const id = b.dataset.id;
+  owned.has(id) ? owned.delete(id) : owned.add(id);
+  save(); openId = null; renderInventory(); renderResults(); renderCta();
+});
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => {
+  owned = new Set(PRESETS[b.dataset.preset]); save(); openId = null; renderAll();
+}));
+document.getElementById("filter").addEventListener("click", e => {
+  const b = e.target.closest("[data-tag]"); if (!b) return;
+  tagFilter = b.dataset.tag; openId = null; renderFilter(); renderResults();
+});
+document.getElementById("results").addEventListener("click", e => {
+  if (e.target.closest("[data-goto]")) { document.getElementById("tones").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const t = e.target.closest(".look-toggle"); if (!t) return;
+  const id = t.closest(".look").dataset.look;
+  openId = openId === id ? "" : id; renderResults();
+});
+
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+// Each slot is a list of acceptable products (first = ideal, rest = substitutes).
+// Required slots drive the score; optional slots add polish.
+const LOOKS = [
+  { id: "fullglam", photo: "1611826585949-b0ccabd2c1a4", name: "Full Glam", vibe: "Flawless, sculpted, lashes for days.", tags: ["Evening", "Events"],
+    time: "60–75 min", color: "linear-gradient(135deg,#7b2d3b,#d4a373)",
+    required: [
+      ["Prime", ["primer"]], ["Full-coverage base", ["foundation"]], ["Conceal & brighten", ["concealer"]],
+      ["Bake & set", ["powder"]], ["Sculpt", ["contour", "bronzer"]], ["Flush", ["powderblush", "creamblush"]],
+      ["Glow", ["highlighter", "shimmer"]], ["Define brows", ["brow"]], ["Crease & depth", ["neutralshadow", "darkshadow"]],
+      ["Sharp wing", ["liquidliner", "pencilliner"]], ["Lashes", ["lashes", "mascara"]], ["Line lips", ["lipliner"]],
+      ["Statement lip", ["nudelip", "boldlip", "darklip"]], ["Lock it in", ["settingspray"]]
+    ],
+    optional: [["Lid shimmer", ["shimmer"]], ["Color correct", ["colorcorrector"]], ["Lip shine", ["gloss"]]],
+    tip: "Bake under the eyes with powder for 5 minutes while you do your eyeshadow, then dust off." },
+
+  { id: "softglam", photo: "1630084775816-7abb7383ded5", name: "Soft Glam", vibe: "Polished and pretty, but still you.", tags: ["Date night", "Events"],
+    time: "35–45 min", color: "linear-gradient(135deg,#c9637a,#f2c9b8)",
+    required: [
+      ["Base", ["foundation", "skintint"]], ["Conceal", ["concealer"]], ["Warmth", ["bronzer", "contour"]],
+      ["Rosy cheeks", ["powderblush", "creamblush"]], ["Soft glow", ["highlighter"]], ["Brows", ["brow", "browgel"]],
+      ["Blended neutrals", ["neutralshadow"]], ["Lashes", ["mascara"]], ["Your-lips-but-better", ["nudelip", "gloss"]]
+    ],
+    optional: [["Prime", ["primer"]], ["Set", ["powder"]], ["Smudged liner", ["pencilliner"]], ["Wispy lashes", ["lashes"]],
+      ["Lip liner", ["lipliner"]], ["Setting spray", ["settingspray"]]],
+    tip: "Keep everything diffused — no harsh edges. Smudge liner into the lash line with a small brush." },
+
+  { id: "muted", photo: "1544005313-94ddf0286df2", name: "Muted / Clean Girl", vibe: "Fresh skin, brushed brows, glossy lip.", tags: ["Everyday", "Work"],
+    time: "10–15 min", color: "linear-gradient(135deg,#d9b8a3,#f5ece4)",
+    required: [
+      ["Sheer base", ["skintint", "foundation"]], ["Spot conceal", ["concealer"]], ["Cream flush", ["creamblush", "powderblush"]],
+      ["Laminated brows", ["browgel", "brow"]], ["Mascara", ["mascara"]], ["Glossy lip", ["gloss", "balm"]]
+    ],
+    optional: [["Subtle bronze", ["bronzer"]], ["Dewy highlight", ["highlighter"]], ["Lip liner", ["lipliner"]], ["Setting spray", ["settingspray"]]],
+    tip: "Tap cream blush with fingers high on the cheeks and over the nose for a just-came-in-from-the-cold look." },
+
+  { id: "nomakeup", photo: "1521146764736-56c929d59c83", name: "No-Makeup Makeup", vibe: "Like you, on your best skin day.", tags: ["Everyday", "Quick"],
+    time: "5–10 min", color: "linear-gradient(135deg,#e8cfc0,#fff6ef)",
+    required: [["Even skin", ["skintint", "concealer", "foundation"]], ["Brows", ["browgel", "brow"]], ["Lashes", ["mascara"]], ["Lips", ["balm", "gloss"]]],
+    optional: [["Hint of color", ["creamblush", "powderblush"]], ["Spot conceal", ["concealer"]]],
+    tip: "Only conceal where you need it — redness around the nose and under the eyes." },
+
+  { id: "smokey", photo: "1616142799329-39d432cf1d72", name: "Smokey Eye", vibe: "Sultry, smoldering, nude lip.", tags: ["Evening", "Night out"],
+    time: "40–50 min", color: "linear-gradient(135deg,#2b2b2e,#8c7a73)",
+    required: [
+      ["Base", ["foundation", "skintint"]], ["Conceal (clean up fallout)", ["concealer"]], ["Transition shade", ["neutralshadow"]],
+      ["Smoke it out", ["darkshadow"]], ["Smudged liner", ["pencilliner", "liquidliner"]], ["Lashes", ["mascara", "lashes"]],
+      ["Brows", ["brow"]], ["Nude lip", ["nudelip", "balm", "gloss"]]
+    ],
+    optional: [["Prime", ["primer"]], ["Inner corner pop", ["shimmer"]], ["Sculpt", ["contour", "bronzer"]], ["Set", ["powder"]], ["Setting spray", ["settingspray"]]],
+    tip: "Do your eyes first, then clean up fallout and apply foundation afterwards." },
+
+  { id: "redlip", photo: "1611451444023-7fe9d86fe1d0", name: "Classic Red Lip", vibe: "Timeless: flick of liner, bold lip.", tags: ["Events", "Statement"],
+    time: "20–25 min", color: "linear-gradient(135deg,#a4161a,#f1d1c5)",
+    required: [["Base", ["foundation", "skintint"]], ["Conceal", ["concealer"]], ["Winged liner", ["liquidliner", "pencilliner"]],
+      ["Lashes", ["mascara"]], ["Brows", ["brow", "browgel"]], ["Crisp edge", ["lipliner"]], ["Red lip", ["boldlip"]]],
+    optional: [["Set", ["powder"]], ["Soft flush", ["powderblush"]], ["Neutral lid", ["neutralshadow"]], ["Lashes", ["lashes"]]],
+    tip: "Keep eyes minimal so the lip is the star. Clean the lip edges with a bit of concealer on a flat brush." },
+
+  { id: "dewy", photo: "1695990190064-e8ca2ca16af6", name: "Dewy Glow", vibe: "Glass skin, sun-kissed, luminous.", tags: ["Summer", "Daytime"],
+    time: "15–20 min", color: "linear-gradient(135deg,#e6a57e,#fbe7c6)",
+    required: [["Glow base", ["skintint", "foundation"]], ["Conceal", ["concealer"]], ["Sun-kiss", ["bronzer"]],
+      ["Cream flush", ["creamblush"]], ["Highlight", ["highlighter"]], ["Lashes", ["mascara"]], ["Glossy lip", ["gloss", "balm"]]],
+    optional: [["Prime", ["primer"]], ["Brows", ["browgel", "brow"]], ["Shimmer lid", ["shimmer"]], ["Setting spray", ["settingspray"]]],
+    tip: "Skip powder except on the T-zone, and stick to cream products for a skin-like finish." },
+
+  { id: "editorial", photo: "1765334666990-1bf2ce733864", name: "Colorful / Editorial", vibe: "Playful color, graphic and fun.", tags: ["Party", "Creative"],
+    time: "30–45 min", color: "linear-gradient(135deg,#6a4c93,#1982c4,#ffca3a)",
+    required: [["Base", ["foundation", "skintint"]], ["Conceal", ["concealer"]], ["Bold color", ["colorshadow"]],
+      ["Graphic line", ["liquidliner", "pencilliner"]], ["Lashes", ["mascara"]], ["Brows", ["brow", "browgel"]], ["Lips", ["nudelip", "gloss", "balm"]]],
+    optional: [["Prime", ["primer"]], ["Sparkle", ["shimmer"]], ["Flush", ["powderblush", "creamblush"]], ["Setting spray", ["settingspray"]]],
+    tip: "Pick one zone to go bold. With colorful eyes, keep the lips soft." },
+
+  { id: "berry", photo: "1760551733861-4bca371a263d", name: "Moody Berry", vibe: "Vampy lip, soft-focus skin.", tags: ["Autumn", "Evening"],
+    time: "20–25 min", color: "linear-gradient(135deg,#5c1a33,#c98a99)",
+    required: [["Base", ["foundation", "skintint"]], ["Conceal", ["concealer"]], ["Set matte", ["powder"]], ["Brows", ["brow", "browgel"]],
+      ["Lashes", ["mascara"]], ["Lip liner", ["lipliner"]], ["Berry lip", ["darklip", "boldlip"]]],
+    optional: [["Soft contour", ["contour", "bronzer"]], ["Smudgy lid", ["neutralshadow", "darkshadow"]], ["Blush", ["powderblush"]]],
+    tip: "Blot, re-apply, then press a tissue over the lips for a long-lasting stain." },
+
+  { id: "everyday", photo: "1674932668403-33398b81c92f", name: "Everyday Office", vibe: "Put-together in 15 minutes.", tags: ["Work", "Everyday"],
+    time: "15 min", color: "linear-gradient(135deg,#a47551,#ead7c3)",
+    required: [["Base", ["foundation", "skintint"]], ["Conceal", ["concealer"]], ["Set", ["powder", "settingspray"]],
+      ["Brows", ["brow", "browgel"]], ["Wash of color", ["neutralshadow"]], ["Lashes", ["mascara"]], ["Cheeks", ["powderblush", "creamblush", "bronzer"]],
+      ["Lips", ["nudelip", "balm", "gloss"]]],
+    optional: [["Tightline", ["pencilliner"]], ["Lip liner", ["lipliner"]]],
+    tip: "One matte transition shade swept over the lid is all you need for a polished eye." },
+];
+
+// ---------- Skin tones & shades ----------
+const TONES = [
+  { id: "fair",   name: "Fair",   color: "#f6dcc8" },
+  { id: "light",  name: "Light",  color: "#eac4a4" },
+  { id: "medium", name: "Medium", color: "#d29f78" },
+  { id: "tan",    name: "Tan",    color: "#b07a52" },
+  { id: "deep",   name: "Deep",   color: "#7d4e32" },
+  { id: "rich",   name: "Rich",   color: "#4f2e1f" },
+];
+const UNDERTONES = [["cool", "Cool"], ["neutral", "Neutral"], ["warm", "Warm"]];
+
+// Shades by skin depth. Undertone-sensitive ones have cool / neutral / warm variants.
+const SHADES = {
+  fair: {
+    blush: { cool: ["Baby pink", "#f4a7b9"], neutral: ["Soft rose", "#eea1a6"], warm: ["Light peach", "#f7b59a"] },
+    boldblush: { cool: ["Bright pink", "#ee6f9b"], neutral: ["Rose", "#e07a8a"], warm: ["Coral", "#f28a72"] },
+    bronzer: ["Light taupe bronzer", "#c9a083"], contour: ["Cool light taupe", "#b39886"],
+    highlight: { cool: ["Pearl", "#f3ecf2"], neutral: ["Champagne", "#f1dfc6"], warm: ["Soft gold", "#efd59a"] },
+    eyes: ["Taupe & soft brown", "#a88b7a"], smoke: ["Charcoal & cool brown", "#4a4146"],
+    nude: ["Pinky beige", "#d9a5a0"], red: { cool: ["Blue-red", "#b3122e"], neutral: ["True red", "#c4162a"], warm: ["Coral red", "#e0402c"] },
+    berry: ["Raspberry", "#9e2a55"], pop: ["Lilac & mint", "#b9a2e8"],
+    note: "Fair skin shows color fast: build blush and bronzer in thin layers and blend well."
+  },
+  light: {
+    blush: { cool: ["Rosy pink", "#ec98ad"], neutral: ["Dusty rose", "#d98b93"], warm: ["Peach", "#f2a083"] },
+    boldblush: { cool: ["Pink punch", "#e0628e"], neutral: ["Warm rose", "#d46a78"], warm: ["Apricot coral", "#ec7a5c"] },
+    bronzer: ["Soft tan bronzer", "#bd8d6a"], contour: ["Light-medium taupe", "#a38470"],
+    highlight: { cool: ["Champagne pearl", "#f0e2e2"], neutral: ["Champagne", "#eed6b4"], warm: ["Light gold", "#ebc97f"] },
+    eyes: ["Warm brown & bronze", "#9a7259"], smoke: ["Espresso & charcoal", "#3d3233"],
+    nude: ["Rosy nude", "#c98d85"], red: { cool: ["Cherry red", "#a8102c"], neutral: ["Classic red", "#bc1a2b"], warm: ["Tomato red", "#d63a26"] },
+    berry: ["Berry", "#8c2348"], pop: ["Teal & violet", "#5aa7a6"],
+    note: "Almost any shade works on you. Pick blush by undertone: pink for cool, peach for warm."
+  },
+  medium: {
+    blush: { cool: ["Mauve pink", "#d47d97"], neutral: ["Rose terracotta", "#c87569"], warm: ["Warm peach", "#e58a62"] },
+    boldblush: { cool: ["Berry pink", "#c24f79"], neutral: ["Brick rose", "#b85a55"], warm: ["Orange coral", "#e0663f"] },
+    bronzer: ["Warm caramel bronzer", "#a8714b"], contour: ["Medium taupe", "#8b6650"],
+    highlight: { cool: ["Rose gold", "#e7b9a5"], neutral: ["Golden champagne", "#e3bf8c"], warm: ["Gold", "#e0b25c"] },
+    eyes: ["Bronze & copper", "#9c6436"], smoke: ["Deep brown & black", "#2f2422"],
+    nude: ["Caramel nude", "#b07563"], red: { cool: ["Wine red", "#94142c"], neutral: ["Brick red", "#a8241f"], warm: ["Orange red", "#cc3a1d"] },
+    berry: ["Plum", "#7a2343"], pop: ["Emerald & gold", "#1f9a6e"],
+    note: "Warm metallics (bronze, copper, gold) light up medium skin, and terracotta blush looks great."
+  },
+  tan: {
+    blush: { cool: ["Berry mauve", "#b8607f"], neutral: ["Terracotta", "#b8614b"], warm: ["Burnt orange", "#d0703f"] },
+    boldblush: { cool: ["Fuchsia", "#b33a73"], neutral: ["Brick", "#a5483b"], warm: ["Tangerine", "#de5a2a"] },
+    bronzer: ["Rich bronze", "#8f5a36"], contour: ["Deep taupe", "#73523f"],
+    highlight: { cool: ["Rose gold", "#dca58e"], neutral: ["Bronze gold", "#d6a56a"], warm: ["Deep gold", "#d39a3e"] },
+    eyes: ["Copper & chocolate", "#87512c"], smoke: ["Black & deep plum", "#2b1e24"],
+    nude: ["Toffee nude", "#9a5f4d"], red: { cool: ["Deep blue-red", "#85112a"], neutral: ["Brick red", "#9a2119"], warm: ["Red-orange", "#bf3315"] },
+    berry: ["Deep berry", "#6b1d3b"], pop: ["Cobalt & orange", "#2f5fd0"],
+    note: "Richer blushes (terracotta, berry) show up best. Skip pale shades, which can look ashy."
+  },
+  deep: {
+    blush: { cool: ["Deep berry", "#9c3f68"], neutral: ["Raisin rose", "#93463f"], warm: ["Rich orange", "#c35a2c"] },
+    boldblush: { cool: ["Magenta", "#a12a67"], neutral: ["Red brick", "#8f3428"], warm: ["Bright orange", "#d44f1e"] },
+    bronzer: ["Deep bronze", "#6e4128"], contour: ["Espresso", "#553828"],
+    highlight: { cool: ["Rose bronze", "#c98a73"], neutral: ["Bronze", "#c08a4f"], warm: ["Deep gold", "#c98a2c"] },
+    eyes: ["Gold & chocolate", "#7a4825"], smoke: ["Black & navy", "#1d1b26"],
+    nude: ["Cocoa nude", "#7f4a3c"], red: { cool: ["Deep wine", "#6f0f25"], neutral: ["Rich red", "#8f1a1c"], warm: ["Orange red", "#b02a12"] },
+    berry: ["Black cherry", "#521628"], pop: ["Fuchsia & electric blue", "#d42a8c"],
+    note: "Bold, saturated colors pop on deep skin. Use an orange or red corrector under concealer for dark circles."
+  },
+  rich: {
+    blush: { cool: ["Plum", "#843560"], neutral: ["Mahogany rose", "#7d3b35"], warm: ["Burnt sienna", "#a84b25"] },
+    boldblush: { cool: ["Deep fuchsia", "#902261"], neutral: ["Cranberry", "#7d2a2a"], warm: ["Red orange", "#c0431b"] },
+    bronzer: ["Mahogany bronze", "#583220"], contour: ["Deep espresso", "#3f2a1f"],
+    highlight: { cool: ["Rose copper", "#b87862"], neutral: ["Rich bronze", "#a8763f"], warm: ["Antique gold", "#b97c24"] },
+    eyes: ["Gold & deep copper", "#6a3c1d"], smoke: ["Jet black", "#141218"],
+    nude: ["Espresso nude", "#5f3529"], red: { cool: ["Burgundy", "#5e0c20"], neutral: ["Deep red", "#7b1418"], warm: ["Brick orange", "#9f2810"] },
+    berry: ["Deep plum", "#45122a"], pop: ["Gold & purple", "#7b2ff7"],
+    note: "Go bold: jewel tones, rich golds and deep berries look stunning. Pick a highlighter with warm gold or bronze in it."
+  },
+};
+
+// Which shades each look needs, with a label.
+const LOOK_SHADES = {
+  fullglam:  [["Bronzer", "bronzer"], ["Contour", "contour"], ["Blush", "blush"], ["Highlight", "highlight"], ["Eyeshadow", "eyes"], ["Lips", "nude"]],
+  softglam:  [["Bronzer", "bronzer"], ["Blush", "blush"], ["Highlight", "highlight"], ["Eyeshadow", "eyes"], ["Lips", "nude"]],
+  muted:     [["Blush", "blush"], ["Bronzer", "bronzer"], ["Lips", "nude"]],
+  nomakeup:  [["Hint of blush", "blush"], ["Lips", "nude"]],
+  smokey:    [["Smoke", "smoke"], ["Transition", "eyes"], ["Contour", "contour"], ["Lips", "nude"]],
+  redlip:    [["Red lip", "red"], ["Blush", "blush"], ["Eyes", "eyes"]],
+  dewy:      [["Bronzer", "bronzer"], ["Cream blush", "blush"], ["Highlight", "highlight"]],
+  editorial: [["Color pop", "pop"], ["Blush", "boldblush"], ["Lips", "nude"]],
+  berry:     [["Berry lip", "berry"], ["Blush", "blush"], ["Contour", "contour"]],
+  everyday:  [["Blush", "blush"], ["Eyeshadow", "eyes"], ["Lips", "nude"]],
+};
+
+function shadeFor(key) {
+  const v = SHADES[tone][key];
+  return Array.isArray(v) ? v : v[undertone || "neutral"];
+}
