@@ -24,6 +24,7 @@ Most of us own a drawer full of makeup and still wonder *"what can I actually do
 - 🛍️ **Shopping list** for what each look is still missing
 - 🏷️ **Filters** by occasion: Everyday, Work, Date night, Evening, Party and more
 - 💾 Remembers your bag between visits (stored only in your browser)
+- 🌙 **Light and dark mode**: follows your device setting, or switch with one tap
 - 📱 Works on iPhone, Android and desktop. Add it to your home screen like an app
 - 📦 **One single HTML file** to use, with no frameworks, no tracking and no internet needed
 
