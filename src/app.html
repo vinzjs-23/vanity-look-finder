@@ -230,7 +230,28 @@
   .stage canvas { display: block; width: 100%; height: auto; }
   .cam { position: relative; border-radius: var(--r); overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
   .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-  .cam .guide { position: absolute; inset: 12% 28%; border: 2px dashed rgb(255 255 255 / .55); border-radius: 50%; pointer-events: none; }
+  .cam .guide { position: absolute; inset: 12% 28%; border: 2px dashed rgb(255 255 255 / .55); border-radius: 50%; pointer-events: none; transition: opacity .3s; }
+  @media (max-width: 600px) { .cam { aspect-ratio: 4 / 5; max-height: 52vh; } }
+  .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; opacity: 0; transition: opacity .2s; }
+  .cam { touch-action: none; user-select: none; -webkit-user-select: none; }
+  .cam.live-on canvas { opacity: 1; }
+  .cam.live-on .guide { opacity: 0; }
+  .cam .compare-tag { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; opacity: 0; transition: opacity .15s; }
+  .cam.comparing .compare-tag { opacity: 1; }
+  .live-badge { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgb(0 0 0 / .6); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+  .live-badge[hidden] { display: none; }
+  .live-badge .spinner { width: 14px; height: 14px; border-color: rgb(255 255 255 / .35); border-top-color: #fff; }
+  .live-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: var(--size-3); }
+  .live-tab { display: flex; align-items: center; justify-content: center; gap: 8px; height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font: 600 14px var(--font); cursor: pointer; }
+  .live-tab.on { border-color: var(--text); color: var(--text); }
+  .live-tab .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .live-tab .dot.off { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .live-sw { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
+  .live-sw::-webkit-scrollbar { display: none; }
+  .live-sw .sw { flex: none; }
+  .sw.none { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+  .sw.none::after { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: var(--text-3); transform: translateX(-50%) rotate(45deg); }
+  .sw.none.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
   .shutter-row { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: var(--size-3); }
   .shutter { width: 68px; height: 68px; border-radius: 50%; border: 4px solid var(--text); background: var(--accent); cursor: pointer; transition: transform .1s; }
   .shutter:active { transform: scale(.92); }
@@ -723,10 +744,10 @@ const TryOnUI = (() => {
     body.innerHTML = `
       <div class="pick">
         <div class="ico">${icon("camera")}</div>
-        <b>Add a photo of your face</b>
-        <span style="color:var(--text-2);font-size:14px">Face the camera in good, even light, with your hair off your face.</span>
+        <b>See the look on your face</b>
+        <span style="color:var(--text-2);font-size:14px">Try it live on your camera, or use a photo. Good, even light works best, with your hair off your face.</span>
         <div class="pick-btns">
-          <button class="btn primary" data-pick="cam">${icon("camera")}Take a selfie</button>
+          <button class="btn primary" data-pick="cam">${icon("camera")}Live try-on</button>
           <button class="btn" data-pick="lib">${icon("image")}Choose a photo</button>
         </div>
       </div>
@@ -785,9 +806,26 @@ const TryOnUI = (() => {
     return c;
   }
 
-  // ----- Live camera (works on computers and phones; needs https or localhost) -----
-  let stream = null;
-  function stopCamera() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+  // ----- Live camera with live makeup (works on computers and phones; needs https or localhost) -----
+  let stream = null, liveRaf = 0, livePart = "eyes";
+  function stopCamera() {
+    cancelAnimationFrame(liveRaf); liveRaf = 0;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  }
+
+  function liveBarHtml() {
+    const tabs = AREAS.map(([part, label]) => {
+      const p = picks[part];
+      return `<button class="live-tab ${part === livePart ? "on" : ""}" data-live-part="${part}">
+        <span class="dot ${p.on ? "" : "off"}" style="background:${currentShade(part)[1]}"></span>${label}</button>`;
+    }).join("");
+    const p = picks[livePart];
+    const sws = optionsFor(livePart).map(([k, s]) =>
+      `<button class="sw ${p.on && !p.hex && p.key === k ? "sel" : ""}" data-live-sw="${k}" style="background:${s[1]}" title="${s[0]}" aria-label="${s[0]}"></button>`).join("");
+    return `<div class="live-tabs">${tabs}</div>
+      <div class="live-sw"><button class="sw none ${p.on ? "" : "sel"}" data-live-sw="" title="None" aria-label="No ${livePart}"></button>${sws}</div>`;
+  }
+  function refreshLiveBar() { const el = document.getElementById("liveBar"); if (el) el.innerHTML = liveBarHtml(); }
 
   async function cameraView() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -795,8 +833,11 @@ const TryOnUI = (() => {
       document.getElementById("fileCam").click(); return;
     }
     body.innerHTML = `
-      <div class="cam"><video id="camVideo" playsinline autoplay muted></video><div class="guide"></div></div>
-      <div class="hint-compare">Center your face in the oval, in good light</div>
+      <div class="cam" id="cam"><video id="camVideo" playsinline autoplay muted></video><canvas id="liveCanvas" aria-label="Live makeup preview"></canvas>
+        <div class="guide"></div><span class="live-badge" id="liveBadge"><span class="spinner"></span>Starting live makeup…</span>
+        <span class="compare-tag">Before</span></div>
+      <div class="hint-compare">Hold the picture to see before</div>
+      <div id="liveBar">${liveBarHtml()}</div>
       <div class="shutter-row">
         <button class="btn" data-pick="again">Cancel</button>
         <button class="shutter" id="shutter" aria-label="Take photo" disabled></button>
@@ -819,6 +860,7 @@ const TryOnUI = (() => {
     await video.play().catch(() => {});
     const shutter = document.getElementById("shutter");
     shutter.disabled = false;
+    startLive(video);
     shutter.addEventListener("click", () => {
       const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
       const s = Math.min(1, 1280 / Math.max(vw, vh));
@@ -829,6 +871,53 @@ const TryOnUI = (() => {
       stopCamera();
       processImage(c);
     });
+  }
+
+  // Track the face in every new camera frame and paint the makeup on it.
+  // Drawn at a reduced size for speed; it drops to a smaller size on slower phones.
+  async function startLive(video) {
+    const canvas = document.getElementById("liveCanvas"), cam = document.getElementById("cam");
+    const badge = document.getElementById("liveBadge");
+    let badgeNow = null;
+    const setBadge = html => { if (badge && html !== badgeNow) { badgeNow = html; badge.innerHTML = html; badge.hidden = !html; } };
+    try { await TRYON.startVideo(); }
+    catch (e) { setBadge("Live makeup isn't available here. You can still take a photo."); return; }
+    if (!stream || !document.body.contains(canvas)) return;
+    const ctx = canvas.getContext("2d");
+    const smooth = TRYON.smoother();
+    let maxSide = 640, lastTime = -1, slow = 0, face = null, holding = false, found = false, skipTrack = false, frameNo = 0;
+    cam.addEventListener("pointerdown", () => { holding = true; cam.classList.add("comparing"); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => cam.addEventListener(ev, () => { holding = false; cam.classList.remove("comparing"); }));
+    const frame = () => {
+      liveRaf = requestAnimationFrame(frame);
+      if (!stream || video.readyState < 2 || video.currentTime === lastTime) return;
+      lastTime = video.currentTime;
+      const vw = video.videoWidth, vh = video.videoHeight, s = Math.min(1, maxSide / Math.max(vw, vh));
+      const w = Math.round(vw * s), h = Math.round(vh * s);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      const t0 = performance.now();
+      // On slower phones, track every other frame (the makeup is still drawn on every frame)
+      if (!skipTrack || (frameNo++ & 1) === 0) {
+        try { face = smooth(TRYON.detectVideo(video)); } catch (e) { face = null; }
+      }
+      if (holding || !face) { ctx.drawImage(video, 0, 0, w, h); }
+      else {
+        const { col, amt } = current();
+        TRYON.render(canvas, video, face, col, amt);
+      }
+      if (face) { if (!found) { found = true; cam.classList.add("live-on"); } setBadge(""); }
+      else setBadge(found ? "Looking for your face…" : `<span class="spinner"></span>Looking for your face…`);
+      // Too slow for this phone? Draw smaller.
+      const dt = performance.now() - t0;
+      slow = dt > 45 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 12) {
+        if (maxSide > 480) maxSide = 480;
+        else if (!skipTrack) skipTrack = true;
+        else if (maxSide > 360) maxSide = 360;
+        slow = 0;
+      }
+    };
+    frame();
   }
 
   async function handleFile(file) {
@@ -890,12 +979,37 @@ const TryOnUI = (() => {
     } else {
       out = after;
     }
-    // Small credit in the corner
-    const c = out.getContext("2d"), fs = Math.round(Math.min(out.width, out.height) * 0.028);
-    c.font = `600 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`; c.textAlign = "right"; c.textBaseline = "bottom";
-    c.fillStyle = "rgba(0,0,0,.35)"; c.fillText(`${L.name} · Vanity`, out.width - fs + 1, out.height - fs * 0.7 + 1);
-    c.fillStyle = "rgba(255,255,255,.9)"; c.fillText(`${L.name} · Vanity`, out.width - fs, out.height - fs * 0.7);
+    watermark(out, L.name);
     return out;
+  }
+
+  // Vanity watermark: the app's "V" mark and name, with the look's name, bottom right
+  function watermark(canvas, lookName) {
+    const c = canvas.getContext("2d");
+    const u = Math.max(10, Math.round(Math.min(canvas.width, canvas.height) * 0.034)); // size unit
+    const head = `700 ${u}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
+    const sub = `500 ${Math.round(u * 0.62)}px "Inter", system-ui, sans-serif`;
+    c.save();
+    c.font = head; const nameW = c.measureText("Vanity").width;
+    c.font = sub; const lookW = c.measureText(lookName).width;
+    const mark = u * 1.6, padX = u * 0.55, padY = u * 0.45, gap = u * 0.5;
+    const textW = Math.max(nameW, lookW);
+    const bw = padX + mark + gap + textW + padX * 1.2, bh = mark + padY * 2;
+    const m = u * 0.8, x = canvas.width - bw - m, y = canvas.height - bh - m;
+    const round = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
+    // backing pill
+    c.fillStyle = "rgba(15,15,20,.42)"; round(x, y, bw, bh, bh / 2); c.fill();
+    // mark
+    const mx = x + padX, my = y + padY;
+    c.fillStyle = "#ec5c96"; round(mx, my, mark, mark, mark * 0.3); c.fill();
+    c.fillStyle = "#fff"; c.font = `800 ${Math.round(mark * 0.56)}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
+    c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("V", mx + mark / 2, my + mark / 2 + mark * 0.03);
+    // words
+    c.textAlign = "left"; c.textBaseline = "alphabetic";
+    const tx = mx + mark + gap;
+    c.fillStyle = "#fff"; c.font = head; c.fillText("Vanity", tx, my + mark * 0.5);
+    c.fillStyle = "rgba(255,255,255,.82)"; c.font = sub; c.fillText(lookName, tx, my + mark * 0.92);
+    c.restore();
   }
 
   function saveView() {
@@ -940,6 +1054,14 @@ const TryOnUI = (() => {
       stopCamera();
       document.getElementById("fileLib").click();
       return;
+    }
+    const lp = e.target.closest("[data-live-part]");
+    if (lp) { livePart = lp.dataset.livePart; refreshLiveBar(); return; }
+    const ls = e.target.closest("[data-live-sw]");
+    if (ls) {
+      const p = picks[livePart];
+      if (ls.dataset.liveSw) { p.key = ls.dataset.liveSw; p.hex = null; p.on = true; } else p.on = false;
+      refreshLiveBar(); return;
     }
     if (e.target.closest("[data-skin]")) { skinOn = !skinOn; refreshAreas(); draw(); return; }
     const t = e.target.closest("[data-toggle]");
