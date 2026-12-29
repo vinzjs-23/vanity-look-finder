@@ -22,7 +22,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vanity">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23be185d'/><text x='32' y='45' font-family='Arial' font-weight='700' font-size='36' fill='white' text-anchor='middle'>V</text></svg>">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'><rect width='120' height='120' rx='28' fill='%232a1f2b'/><path d='M30 30 L60 94 L90 30' stroke='%23ec5c96' stroke-width='12' stroke-linecap='round' stroke-linejoin='round' fill='none'/><g fill='%23ffd98a'><circle cx='30' cy='30' r='5'/><circle cx='40' cy='51' r='5'/><circle cx='50' cy='72' r='5'/><circle cx='60' cy='94' r='5'/><circle cx='70' cy='72' r='5'/><circle cx='80' cy='51' r='5'/><circle cx='90' cy='30' r='5'/></g></svg>">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <!-- Design tokens: Open Props (MIT) https://github.com/argyleink/open-props -->
 <style>:where(html){--size-000:-.5rem;--size-00:-.25rem;--size-1:.25rem;--size-2:.5rem;--size-3:1rem;--size-4:1.25rem;--size-5:1.5rem;--size-6:1.75rem;--size-7:2rem;--size-8:3rem;--size-9:4rem;--size-10:5rem;--size-11:7.5rem;--size-12:10rem;--size-13:15rem;--size-14:20rem;--size-15:30rem;--size-px-000:-8px;--size-px-00:-4px;--size-px-1:4px;--size-px-2:8px;--size-px-3:16px;--size-px-4:20px;--size-px-5:24px;--size-px-6:28px;--size-px-7:32px;--size-px-8:48px;--size-px-9:64px;--size-px-10:80px;--size-px-11:120px;--size-px-12:160px;--size-px-13:240px;--size-px-14:320px;--size-px-15:480px;--size-fluid-1:max(.5rem,min(1vw,1rem));--size-fluid-2:max(1rem,min(2vw,1.5rem));--size-fluid-3:max(1.5rem,min(3vw,2rem));--size-fluid-4:max(2rem,min(4vw,3rem));--size-fluid-5:max(4rem,min(5vw,5rem));--size-fluid-6:max(5rem,min(7vw,7.5rem));--size-fluid-7:max(7.5rem,min(10vw,10rem));--size-fluid-8:max(10rem,min(20vw,15rem));--size-fluid-9:max(15rem,min(30vw,20rem));--size-fluid-10:max(20rem,min(40vw,30rem));--size-content-1:20ch;--size-content-2:45ch;--size-content-3:60ch;--size-header-1:20ch;--size-header-2:25ch;--size-header-3:35ch;--size-xxs:240px;--size-xs:360px;--size-sm:480px;--size-md:768px;--size-lg:1024px;--size-xl:1440px;--size-xxl:1920px;--size-relative-000:-.5ch;--size-relative-00:-.25ch;--size-relative-1:.25ch;--size-relative-2:.5ch;--size-relative-3:1ch;--size-relative-4:1.25ch;--size-relative-5:1.5ch;--size-relative-6:1.75ch;--size-relative-7:2ch;--size-relative-8:3ch;--size-relative-9:4ch;--size-relative-10:5ch;--size-relative-11:7.5ch;--size-relative-12:10ch;--size-relative-13:15ch;--size-relative-14:20ch;--size-relative-15:30ch}
 :where(html){--shadow-color:220 3% 15%;--shadow-strength:1%;--shadow-strength-3:calc(var(--shadow-strength) + 2%);--shadow-strength-4:calc(var(--shadow-strength) + 3%);--shadow-strength-5:calc(var(--shadow-strength) + 4%);--shadow-strength-6:calc(var(--shadow-strength) + 5%);--shadow-strength-7:calc(var(--shadow-strength) + 6%);--shadow-strength-8:calc(var(--shadow-strength) + 7%);--shadow-strength-10:calc(var(--shadow-strength) + 9%);--inner-shadow-highlight:inset 0 -.5px 0 0 #fff,inset 0 .5px 0 0 rgba(0,0,0,.067);--shadow-1:0 1px 2px -1px hsl(var(--shadow-color)/var(--shadow-strength-10));--shadow-2:0 3px 5px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 7px 14px -5px hsl(var(--shadow-color)/var(--shadow-strength-6));--shadow-3:0 -1px 3px 0 hsl(var(--shadow-color)/var(--shadow-strength-3)),0 1px 2px -5px hsl(var(--shadow-color)/var(--shadow-strength-3)),0 2px 5px -5px hsl(var(--shadow-color)/var(--shadow-strength-5)),0 4px 12px -5px hsl(var(--shadow-color)/var(--shadow-strength-6)),0 12px 15px -5px hsl(var(--shadow-color)/var(--shadow-strength-8));--shadow-4:0 -2px 5px 0 hsl(var(--shadow-color)/var(--shadow-strength-3)),0 1px 1px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 2px 2px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 5px 5px -2px hsl(var(--shadow-color)/var(--shadow-strength-5)),0 9px 9px -2px hsl(var(--shadow-color)/var(--shadow-strength-6)),0 16px 16px -2px hsl(var(--shadow-color)/var(--shadow-strength-7));--shadow-5:0 -1px 2px 0 hsl(var(--shadow-color)/var(--shadow-strength-3)),0 2px 1px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 5px 5px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 10px 10px -2px hsl(var(--shadow-color)/var(--shadow-strength-5)),0 20px 20px -2px hsl(var(--shadow-color)/var(--shadow-strength-6)),0 40px 40px -2px hsl(var(--shadow-color)/var(--shadow-strength-8));--shadow-6:0 -1px 2px 0 hsl(var(--shadow-color)/var(--shadow-strength-3)),0 3px 2px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 7px 5px -2px hsl(var(--shadow-color)/var(--shadow-strength-4)),0 12px 10px -2px hsl(var(--shadow-color)/var(--shadow-strength-5)),0 22px 18px -2px hsl(var(--shadow-color)/var(--shadow-strength-6)),0 41px 33px -2px hsl(var(--shadow-color)/var(--shadow-strength-7)),0 100px 80px -2px hsl(var(--shadow-color)/var(--shadow-strength-8));--inner-shadow-0:inset 0 0 0 1px hsl(var(--shadow-color)/var(--shadow-strength-10));--inner-shadow-1:inset 0 1px 2px 0 hsl(var(--shadow-color)/var(--shadow-strength-10)),var(--inner-shadow-highlight);--inner-shadow-2:inset 0 1px 4px 0 hsl(var(--shadow-color)/var(--shadow-strength-10)),var(--inner-shadow-highlight);--inner-shadow-3:inset 0 2px 8px 0 hsl(var(--shadow-color)/var(--shadow-strength-10)),var(--inner-shadow-highlight);--inner-shadow-4:inset 0 2px 14px 0 hsl(var(--shadow-color)/var(--shadow-strength-10)),var(--inner-shadow-highlight)}@media (prefers-color-scheme:dark){:where(html){--shadow-color:220 40% 2%;--shadow-strength:25%;--inner-shadow-highlight:inset 0 -.5px 0 0 hsla(0,0%,100%,.067),inset 0 .5px 0 0 rgba(0,0,0,.467)}}
@@ -75,7 +77,8 @@
   .bar { position: sticky; top: 0; z-index: 20; background: var(--bar-bg); backdrop-filter: saturate(180%) blur(16px); -webkit-backdrop-filter: saturate(180%) blur(16px); border-bottom: 1px solid var(--line); }
   .bar-in { max-width: 1160px; margin: 0 auto; padding: 0 var(--size-5); height: 60px; display: flex; align-items: center; justify-content: space-between; }
   .brand { display: flex; align-items: center; gap: 10px; font: 700 18px var(--font-head); letter-spacing: -.3px; }
-  .mark { width: 30px; height: 30px; border-radius: 9px; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 16px; }
+  .mark { width: 30px; height: 30px; display: block; flex: none; border-radius: 7px; }
+  :root[data-theme="dark"] .mark { box-shadow: 0 0 0 1px rgb(255 255 255 / .14); }
   .steps-nav { display: flex; gap: 6px; font-size: 13px; color: var(--text-3); }
   .steps-nav span { padding: 6px 12px; border-radius: 999px; }
   .steps-nav span.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); font-weight: 600; }
@@ -318,7 +321,7 @@
 </head>
 <body>
 <div class="bar"><div class="bar-in">
-  <div class="brand"><span class="mark">V</span>Vanity</div>
+  <div class="brand"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="28" fill="#2a1f2b"/><path d="M30 30 L60 94 L90 30" stroke="#ec5c96" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/><g fill="#ffd98a"><circle cx="30" cy="30" r="5"/><circle cx="40" cy="51" r="5"/><circle cx="50" cy="72" r="5"/><circle cx="60" cy="94" r="5"/><circle cx="70" cy="72" r="5"/><circle cx="80" cy="51" r="5"/><circle cx="90" cy="30" r="5"/></g></svg>Vanity</div>
   <div class="bar-right">
     <div class="steps-nav"><span class="on" id="nav1">1 · Your bag</span><span id="nav2">2 · Your looks</span></div>
     <button class="theme-btn" id="themeBtn" aria-label="Switch to dark mode" title="Switch to dark mode">
@@ -1792,9 +1795,16 @@ const TryOnUI = (() => {
     c.fillStyle = "rgba(15,15,20,.42)"; round(x, y, bw, bh, bh / 2); c.fill();
     // mark
     const mx = x + padX, my = y + padY;
-    c.fillStyle = "#ec5c96"; round(mx, my, mark, mark, mark * 0.3); c.fill();
-    c.fillStyle = "#fff"; c.font = `800 ${Math.round(mark * 0.56)}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
-    c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("V", mx + mark / 2, my + mark / 2 + mark * 0.03);
+    // The app icon: mirror-light V (drawn from the same 120-unit design as icons/icon.svg)
+    const k = mark / 120, P = (px, py) => [mx + px * k, my + py * k];
+    c.fillStyle = "#2a1f2b"; round(mx, my, mark, mark, 28 * k); c.fill();
+    c.strokeStyle = "rgba(255,255,255,.28)"; c.lineWidth = Math.max(1, 3 * k); c.stroke();
+    c.strokeStyle = "#ec5c96"; c.lineWidth = 12 * k; c.lineCap = "round"; c.lineJoin = "round";
+    c.beginPath(); c.moveTo(...P(30, 30)); c.lineTo(...P(60, 94)); c.lineTo(...P(90, 30)); c.stroke();
+    c.fillStyle = "#ffd98a";
+    for (const [px, py] of [[30, 30], [40, 51], [50, 72], [60, 94], [70, 72], [80, 51], [90, 30]]) {
+      c.beginPath(); c.arc(...P(px, py), 5 * k, 0, Math.PI * 2); c.fill();
+    }
     // words
     c.textAlign = "left"; c.textBaseline = "alphabetic";
     const tx = mx + mark + gap;
