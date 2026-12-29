@@ -1766,19 +1766,19 @@ const TryOnUI = (() => {
     } else {
       out = after;
     }
-    watermark(out, L.name);
+    watermark(out, "Find your look");
     return out;
   }
 
-  // Vanity watermark: the app's "V" mark and name, with the look's name, bottom right
-  function watermark(canvas, lookName) {
+  // Vanity watermark: the app's "V" mark, "Vanity" and the tagline, bottom right
+  function watermark(canvas, tagline) {
     const c = canvas.getContext("2d");
     const u = Math.max(10, Math.round(Math.min(canvas.width, canvas.height) * 0.034)); // size unit
     const head = `700 ${u}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
     const sub = `500 ${Math.round(u * 0.62)}px "Inter", system-ui, sans-serif`;
     c.save();
     c.font = head; const nameW = c.measureText("Vanity").width;
-    c.font = sub; const lookW = c.measureText(lookName).width;
+    c.font = sub; const lookW = c.measureText(tagline).width;
     const mark = u * 1.6, padX = u * 0.55, padY = u * 0.45, gap = u * 0.5;
     const textW = Math.max(nameW, lookW);
     const bw = padX + mark + gap + textW + padX * 1.2, bh = mark + padY * 2;
@@ -1795,7 +1795,7 @@ const TryOnUI = (() => {
     c.textAlign = "left"; c.textBaseline = "alphabetic";
     const tx = mx + mark + gap;
     c.fillStyle = "#fff"; c.font = head; c.fillText("Vanity", tx, my + mark * 0.5);
-    c.fillStyle = "rgba(255,255,255,.82)"; c.font = sub; c.fillText(lookName, tx, my + mark * 0.92);
+    c.fillStyle = "rgba(255,255,255,.82)"; c.font = sub; c.fillText(tagline, tx, my + mark * 0.92);
     c.restore();
   }
 
