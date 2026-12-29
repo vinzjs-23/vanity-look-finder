@@ -29,28 +29,25 @@ const TRYON = (() => {
   // Landmark indices from the MediaPipe face mesh
   const LIPS_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
   const LIPS_IN = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+  // Eye regions use the mesh's own rings around each eye (lash line → crease → under the brow).
+  // These points sit on the 3D face, so they follow head tilt and turn instead of assuming "up".
   const EYES = [
-    { lid: [33, 246, 161, 160, 159, 158, 157, 173, 133], brow: [46, 53, 52, 65, 55] },
-    { lid: [263, 466, 388, 387, 386, 385, 384, 398, 362], brow: [276, 283, 282, 295, 285] },
+    { outer: 33, inner: 133, wing: 226,
+      lid:    [33, 246, 161, 160, 159, 158, 157, 173, 133],
+      crease: [130, 247, 30, 29, 27, 28, 56, 190, 243],
+      upper:  [226, 113, 225, 224, 223, 222, 221, 189, 244],
+      brow:   [35, 124, 46, 53, 52, 65, 55] },
+    { outer: 263, inner: 362, wing: 446,
+      lid:    [263, 466, 388, 387, 386, 385, 384, 398, 362],
+      crease: [359, 467, 260, 259, 257, 258, 286, 414, 463],
+      upper:  [446, 342, 445, 444, 443, 442, 441, 413, 464],
+      brow:   [265, 353, 276, 283, 282, 295, 285] },
   ];
-  const CHEEKS = [{ c: 50, edge: 234 }, { c: 280, edge: 454 }];
+  // Cheek: center on the cheekbone, sized by the distance to the face edge
+  const CHEEKS = [{ c: 50, edge: 234, eye: 33, mouth: 61 }, { c: 280, edge: 454, eye: 263, mouth: 291 }];
 
   const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-  // Brow height at a given x, by interpolating along the brow points
-  function browYAt(brow, x) {
-    const pts = [...brow].sort((a, b) => a.x - b.x);
-    if (x <= pts[0].x) return pts[0].y;
-    if (x >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
-    for (let i = 0; i < pts.length - 1; i++) {
-      if (x >= pts[i].x && x <= pts[i + 1].x) {
-        const t = (x - pts[i].x) / (pts[i + 1].x - pts[i].x || 1);
-        return pts[i].y + (pts[i + 1].y - pts[i].y) * t;
-      }
-    }
-    return pts[0].y;
-  }
 
   function polyPath(ctx, pts, dx = 0) {
     ctx.moveTo(pts[0].x + dx, pts[0].y);
@@ -60,7 +57,19 @@ const TRYON = (() => {
 
   // Draw a soft-edged shape on its own layer. The shape is drawn small and scaled back up,
   // which feathers its edges in every browser (Safari has no canvas blur filter).
+  const CAN_BLUR = (() => {
+    try { const c = document.createElement("canvas").getContext("2d"); c.filter = "blur(2px)"; return c.filter === "blur(2px)"; }
+    catch (e) { return false; }
+  })();
   function softLayer(w, h, soft, draw) {
+    if (CAN_BLUR) {
+      // Real blur: draw the shape sharp, then copy it through a blur filter
+      const sharp = document.createElement("canvas"); sharp.width = w; sharp.height = h;
+      const sc = sharp.getContext("2d"); sc.fillStyle = "#000"; draw(sc, 0);
+      const layer = document.createElement("canvas"); layer.width = w; layer.height = h;
+      const c = layer.getContext("2d"); c.filter = `blur(${Math.max(1, soft).toFixed(1)}px)`; c.drawImage(sharp, 0, 0);
+      return layer;
+    }
     const s = Math.max(1, soft);
     const small = document.createElement("canvas");
     small.width = Math.max(1, Math.round(w / s)); small.height = Math.max(1, Math.round(h / s));
@@ -98,33 +107,53 @@ const TRYON = (() => {
     const faceW = dist(P(234), P(454));
 
     if (colors.eyes) {
-      const eyeW = dist(P(33), P(133));
-      const layer = tint(softLayer(w, h, Math.max(1.5, eyeW * 0.09), (c, dx) => {
-        for (const eye of EYES) {
-          const lid = eye.lid.map(P), brow = eye.brow.map(P);
-          // Shade from the lash line up toward the brow, highest at the outer corner
-          const raised = lid.map((p, i) => {
-            const t = 0.62 - (i / (lid.length - 1)) * 0.2;
-            return lerp(p, { x: p.x, y: browYAt(brow, p.x) }, t);
-          });
-          // Extend slightly past the outer corner for a soft wing
-          const outer = lid[0], next = lid[1];
-          const wing = { x: outer.x + (outer.x - next.x) * 1.4, y: outer.y - eyeW * 0.12 };
-          c.beginPath(); polyPath(c, [wing, ...lid, ...raised.reverse()], dx); c.fill();
-        }
-      }), colors.eyes);
-      blend(ctx, layer, "multiply", 0.75 * amount);
-      blend(ctx, layer, "color", 0.3 * amount);
+      // Each eye gets its own size, so a turned head (one eye smaller) still blends right.
+      // Two layers: a dense one on the lid (lash line → crease) and a soft haze up to below the brow.
+      const lidLayer = document.createElement("canvas"); lidLayer.width = w; lidLayer.height = h;
+      const hazeLayer = document.createElement("canvas"); hazeLayer.width = w; hazeLayer.height = h;
+      for (const eye of EYES) {
+        const eyeW = dist(P(eye.outer), P(eye.inner));
+        if (eyeW < 4) continue; // eye too small or hidden
+        const lid = eye.lid.map(P), crease = eye.crease.map(P), upper = eye.upper.map(P);
+        // Top of the haze: a little past the upper ring, toward the brow (mesh points, so pose-aware)
+        const brow = eye.brow.map(P);
+        const top = upper.map((p, i) => {
+          const b = brow[Math.round(i / (upper.length - 1) * (brow.length - 1))];
+          return lerp(p, b, 0.25);
+        });
+        const wing = P(eye.wing);
+        const dense = softLayer(w, h, Math.max(1.5, eyeW * 0.09), (c) => {
+          c.beginPath(); polyPath(c, [...lid, ...[...crease].reverse()]); c.fill();
+        });
+        const haze = softLayer(w, h, Math.max(2, eyeW * 0.2), (c) => {
+          c.beginPath(); polyPath(c, [wing, ...lid, ...[...top].reverse()]); c.fill();
+        });
+        lidLayer.getContext("2d").drawImage(dense, 0, 0);
+        hazeLayer.getContext("2d").drawImage(haze, 0, 0);
+      }
+      tint(hazeLayer, colors.eyes); tint(lidLayer, colors.eyes);
+      blend(ctx, hazeLayer, "multiply", 0.5 * amount);
+      blend(ctx, hazeLayer, "color", 0.22 * amount);
+      blend(ctx, lidLayer, "multiply", 0.35 * amount);
+      blend(ctx, lidLayer, "color", 0.2 * amount);
     }
 
     if (colors.blush) {
       const layer = document.createElement("canvas"); layer.width = w; layer.height = h;
       const c = layer.getContext("2d");
       for (const ch of CHEEKS) {
-        const center = lerp(P(ch.c), P(ch.edge), 0.25), r = faceW * 0.15;
-        const g = c.createRadialGradient(center.x, center.y, 0, center.x, center.y, r);
+        // Size each cheek by its own width: on a turned face the far cheek is narrower
+        const cheekW = dist(P(ch.c), P(ch.edge));
+        if (cheekW < 4) continue;
+        const center = lerp(P(ch.c), P(ch.edge), 0.3);
+        const rx = cheekW * 0.6, ry = dist(P(ch.eye), P(ch.mouth)) * 0.32;
+        // Tilt the blush along the cheekbone (cheek point → face edge, slightly upward)
+        const a = Math.atan2(P(ch.edge).y - P(ch.c).y, P(ch.edge).x - P(ch.c).x);
+        c.save(); c.translate(center.x, center.y); c.rotate(a); c.scale(1, ry / rx);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
         g.addColorStop(0, colors.blush + "cc"); g.addColorStop(0.5, colors.blush + "66"); g.addColorStop(1, colors.blush + "00");
-        c.fillStyle = g; c.beginPath(); c.ellipse(center.x, center.y, r, r * 0.8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill();
+        c.restore();
       }
       blend(ctx, layer, "soft-light", 0.75 * amount);
       blend(ctx, layer, "multiply", 0.18 * amount);

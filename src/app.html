@@ -241,8 +241,23 @@
   .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .status.error { color: var(--warn); flex-direction: column; text-align: center; }
-  .layers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: var(--size-3); }
-  .layers .chip i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .areas { display: grid; gap: 12px; margin-top: var(--size-3); }
+  .area { padding: 12px; border: 1px solid var(--line); border-radius: 12px; transition: opacity .15s; }
+  .area.off .swatches { opacity: .45; }
+  .area-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .area-head b { font-size: 14px; }
+  .area-shade { flex: 1; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .switch { position: relative; width: 40px; height: 24px; border-radius: 999px; border: 0; background: var(--disabled, #ccc); cursor: pointer; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s var(--ease-3); }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(16px); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; position: relative; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); transition: transform .12s; }
+  .sw:hover { transform: scale(1.08); }
+  .sw.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  .sw.custom { display: grid; place-items: center; background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e); overflow: hidden; }
+  .sw.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+  .sw.custom span { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--text); pointer-events: none; }
   .slider { display: flex; align-items: center; gap: 12px; margin-top: var(--size-3); font-size: 13px; color: var(--text-2); }
   .slider input { flex: 1; accent-color: var(--accent); }
   .sheet-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: var(--size-4); }
@@ -646,15 +661,42 @@ async function shareLook(id) {
 // ---------- Try it on me ----------
 const TryOnUI = (() => {
   const dlg = document.getElementById("tryon"), body = document.getElementById("tryonBody");
-  let lookId = null, img = null, landmarks = null, amount = 0.8, layersOn = { eyes: true, blush: true, lips: true };
+  let lookId = null, img = null, landmarks = null, amount = 0.8;
+  const AREAS = [["eyes", "Eyeshadow"], ["blush", "Blush"], ["lips", "Lips"]];
+  // Per area: on/off, and either a shade key (from SHADES) or a custom hex color
+  let picks = {};
 
-  const colorsFor = id => {
-    const map = TRYON_SHADES[id] || {}, out = {};
-    for (const part of ["eyes", "blush", "lips"]) {
-      out[part] = map[part] && layersOn[part] ? { key: map[part], shade: shadeFor(map[part]) } : null;
-    }
-    return out;
+  function initPicks(id) {
+    const map = TRYON_SHADES[id] || {};
+    picks = {};
+    for (const [part] of AREAS) picks[part] = { on: !!map[part], key: map[part] || TRYON_OPTIONS[part][0], hex: null };
+  }
+  const currentShade = part => {
+    const p = picks[part];
+    return p.hex ? ["Custom color", p.hex] : shadeFor(p.key);
   };
+  // The swatches for an area: the look's own shade first, then the rest, with duplicate colors removed
+  function optionsFor(part) {
+    const own = (TRYON_SHADES[lookId] || {})[part];
+    const keys = [...new Set([own, ...TRYON_OPTIONS[part]].filter(Boolean))];
+    const seen = new Set();
+    return keys.map(k => [k, shadeFor(k)]).filter(([, s]) => !seen.has(s[1]) && seen.add(s[1]));
+  }
+
+  function areasHtml() {
+    return AREAS.map(([part, label]) => {
+      const p = picks[part], cur = currentShade(part);
+      const sw = optionsFor(part).map(([k, s]) =>
+        `<button class="sw ${!p.hex && p.key === k ? "sel" : ""}" data-sw="${part}" data-key="${k}" style="background:${s[1]}" title="${s[0]}" aria-label="${s[0]}"></button>`).join("");
+      return `<div class="area ${p.on ? "" : "off"}">
+        <div class="area-head"><b>${label}</b><span class="area-shade">${p.on ? cur[0] : "Off"}</span>
+          <button class="switch ${p.on ? "on" : ""}" data-toggle="${part}" role="switch" aria-checked="${p.on}" aria-label="${label} on or off"></button></div>
+        <div class="swatches">${sw}
+          <label class="sw custom ${p.hex ? "sel" : ""}" title="Pick any color"><span>+</span><input type="color" data-custom="${part}" value="${p.hex || cur[1]}" aria-label="Custom ${label.toLowerCase()} color"></label>
+        </div></div>`;
+    }).join("");
+  }
+  function refreshAreas() { const el = document.getElementById("areas"); if (el) el.innerHTML = areasHtml(); }
 
   function pickView() {
     body.innerHTML = `
@@ -678,15 +720,10 @@ const TryOnUI = (() => {
   }
 
   function stageView() {
-    const map = TRYON_SHADES[lookId] || {};
-    const parts = [["eyes", "Eyes"], ["blush", "Cheeks"], ["lips", "Lips"]].filter(([p]) => map[p]);
     body.innerHTML = `
       <div class="stage" id="stage"><canvas id="tryCanvas"></canvas><span class="compare-tag">Before</span></div>
       <div class="hint-compare">Press and hold the photo to see before</div>
-      <div class="layers">${parts.map(([p, label]) => {
-        const s = shadeFor(map[p]);
-        return `<button class="chip ${layersOn[p] ? "on" : ""}" data-layer="${p}"><i style="background:${s[1]}"></i>${label} · ${s[0]}</button>`;
-      }).join("")}</div>
+      <div class="areas" id="areas">${areasHtml()}</div>
       <label class="slider">Intensity <input type="range" id="amount" min="0" max="100" value="${Math.round(amount * 100)}"></label>
       <div class="sheet-foot">
         <button class="btn" data-pick="again">${icon("image")}New photo</button>
@@ -705,8 +742,9 @@ const TryOnUI = (() => {
 
   function draw() {
     const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
-    const c = colorsFor(lookId);
-    TRYON.render(canvas, img, landmarks, { eyes: c.eyes && c.eyes.shade[1], blush: c.blush && c.blush.shade[1], lips: c.lips && c.lips.shade[1] }, amount);
+    const col = {};
+    for (const [part] of AREAS) col[part] = picks[part].on ? currentShade(part)[1] : null;
+    TRYON.render(canvas, img, landmarks, col, amount);
   }
 
   // Load the photo, shrinking it to a size phones handle well, honoring EXIF rotation
@@ -813,10 +851,24 @@ const TryOnUI = (() => {
       document.getElementById("fileLib").click();
       return;
     }
-    const l = e.target.closest("[data-layer]");
-    if (l) { layersOn[l.dataset.layer] = !layersOn[l.dataset.layer]; l.classList.toggle("on"); draw(); return; }
+    const t = e.target.closest("[data-toggle]");
+    if (t) { const p = picks[t.dataset.toggle]; p.on = !p.on; refreshAreas(); draw(); return; }
+    const s = e.target.closest("[data-sw]");
+    if (s) { const p = picks[s.dataset.sw]; p.key = s.dataset.key; p.hex = null; p.on = true; refreshAreas(); draw(); return; }
     if (e.target.closest("[data-act='save-img']")) saveImage();
   });
+  // Custom color: repaint while dragging; rebuild the swatches only once the picker closes
+  body.addEventListener("input", e => {
+    const c = e.target.closest("[data-custom]"); if (!c) return;
+    const part = c.dataset.custom, p = picks[part]; p.hex = c.value; p.on = true;
+    const area = c.closest(".area");
+    area.classList.remove("off");
+    area.querySelector(".area-shade").textContent = "Custom color";
+    area.querySelectorAll(".sw").forEach(s => s.classList.toggle("sel", s === c.parentElement));
+    const sw = area.querySelector(".switch"); sw.classList.add("on"); sw.setAttribute("aria-checked", "true");
+    draw();
+  });
+  body.addEventListener("change", e => { if (e.target.closest("[data-custom]")) refreshAreas(); });
   ["fileCam", "fileLib"].forEach(id => document.getElementById(id).addEventListener("change", e => {
     handleFile(e.target.files[0]); e.target.value = "";
   }));
@@ -826,7 +878,7 @@ const TryOnUI = (() => {
 
   return {
     open(id) {
-      lookId = id; layersOn = { eyes: true, blush: true, lips: true };
+      lookId = id; initPicks(id);
       const L = LOOKS.find(l => l.id === id);
       document.getElementById("tryonTitle").textContent = `Try on ${L.name}`;
       document.getElementById("tryonSub").textContent = tone ? `Shades for ${TONES.find(t => t.id === tone).name.toLowerCase()} skin${undertone ? `, ${undertone}` : ""}` : "Medium shades";
