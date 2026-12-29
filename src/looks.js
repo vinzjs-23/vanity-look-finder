@@ -315,6 +315,13 @@ const LOOK_SHADES = {
   sunset:    [["Sunset shadow", "sunset"], ["Blush", "blush"], ["Lips", "nude"]],
 };
 
+// Color choices offered in the try-on for each area (keys into SHADES), in addition to a custom color
+const TRYON_OPTIONS = {
+  eyes:  ["eyes", "smoke", "bronzer", "rose", "sunset", "berry", "pop"],
+  blush: ["blush", "boldblush", "rose", "bronzer", "sunset"],
+  lips:  ["nude", "rose", "brownlip", "red", "berry", "boldblush"],
+};
+
 // Which shade the try-on paints on each area (keys into SHADES). null = leave bare.
 const TRYON_SHADES = {
   fullglam:  { eyes: "eyes", blush: "blush", lips: "nude" },

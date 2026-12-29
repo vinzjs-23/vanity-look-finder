@@ -245,8 +245,23 @@
   .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .status.error { color: var(--warn); flex-direction: column; text-align: center; }
-  .layers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: var(--size-3); }
-  .layers .chip i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .areas { display: grid; gap: 12px; margin-top: var(--size-3); }
+  .area { padding: 12px; border: 1px solid var(--line); border-radius: 12px; transition: opacity .15s; }
+  .area.off .swatches { opacity: .45; }
+  .area-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .area-head b { font-size: 14px; }
+  .area-shade { flex: 1; font-size: 13px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .switch { position: relative; width: 40px; height: 24px; border-radius: 999px; border: 0; background: var(--disabled, #ccc); cursor: pointer; flex: none; transition: background .15s; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s var(--ease-3); }
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(16px); }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; position: relative; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); transition: transform .12s; }
+  .sw:hover { transform: scale(1.08); }
+  .sw.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+  .sw.custom { display: grid; place-items: center; background: conic-gradient(#f43f5e, #f59e0b, #84cc16, #06b6d4, #6366f1, #d946ef, #f43f5e); overflow: hidden; }
+  .sw.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
+  .sw.custom span { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--text); pointer-events: none; }
   .slider { display: flex; align-items: center; gap: 12px; margin-top: var(--size-3); font-size: 13px; color: var(--text-2); }
   .slider input { flex: 1; accent-color: var(--accent); }
   .sheet-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: var(--size-4); }
@@ -727,6 +742,13 @@ const LOOK_SHADES = {
   sunset:    [["Sunset shadow", "sunset"], ["Blush", "blush"], ["Lips", "nude"]],
 };
 
+// Color choices offered in the try-on for each area (keys into SHADES), in addition to a custom color
+const TRYON_OPTIONS = {
+  eyes:  ["eyes", "smoke", "bronzer", "rose", "sunset", "berry", "pop"],
+  blush: ["blush", "boldblush", "rose", "bronzer", "sunset"],
+  lips:  ["nude", "rose", "brownlip", "red", "berry", "boldblush"],
+};
+
 // Which shade the try-on paints on each area (keys into SHADES). null = leave bare.
 const TRYON_SHADES = {
   fullglam:  { eyes: "eyes", blush: "blush", lips: "nude" },
@@ -793,28 +815,25 @@ const TRYON = (() => {
   // Landmark indices from the MediaPipe face mesh
   const LIPS_OUT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
   const LIPS_IN = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+  // Eye regions use the mesh's own rings around each eye (lash line → crease → under the brow).
+  // These points sit on the 3D face, so they follow head tilt and turn instead of assuming "up".
   const EYES = [
-    { lid: [33, 246, 161, 160, 159, 158, 157, 173, 133], brow: [46, 53, 52, 65, 55] },
-    { lid: [263, 466, 388, 387, 386, 385, 384, 398, 362], brow: [276, 283, 282, 295, 285] },
+    { outer: 33, inner: 133, wing: 226,
+      lid:    [33, 246, 161, 160, 159, 158, 157, 173, 133],
+      crease: [130, 247, 30, 29, 27, 28, 56, 190, 243],
+      upper:  [226, 113, 225, 224, 223, 222, 221, 189, 244],
+      brow:   [35, 124, 46, 53, 52, 65, 55] },
+    { outer: 263, inner: 362, wing: 446,
+      lid:    [263, 466, 388, 387, 386, 385, 384, 398, 362],
+      crease: [359, 467, 260, 259, 257, 258, 286, 414, 463],
+      upper:  [446, 342, 445, 444, 443, 442, 441, 413, 464],
+      brow:   [265, 353, 276, 283, 282, 295, 285] },
   ];
-  const CHEEKS = [{ c: 50, edge: 234 }, { c: 280, edge: 454 }];
+  // Cheek: center on the cheekbone, sized by the distance to the face edge
+  const CHEEKS = [{ c: 50, edge: 234, eye: 33, mouth: 61 }, { c: 280, edge: 454, eye: 263, mouth: 291 }];
 
   const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-
-  // Brow height at a given x, by interpolating along the brow points
-  function browYAt(brow, x) {
-    const pts = [...brow].sort((a, b) => a.x - b.x);
-    if (x <= pts[0].x) return pts[0].y;
-    if (x >= pts[pts.length - 1].x) return pts[pts.length - 1].y;
-    for (let i = 0; i < pts.length - 1; i++) {
-      if (x >= pts[i].x && x <= pts[i + 1].x) {
-        const t = (x - pts[i].x) / (pts[i + 1].x - pts[i].x || 1);
-        return pts[i].y + (pts[i + 1].y - pts[i].y) * t;
-      }
-    }
-    return pts[0].y;
-  }
 
   function polyPath(ctx, pts, dx = 0) {
     ctx.moveTo(pts[0].x + dx, pts[0].y);
@@ -824,7 +843,19 @@ const TRYON = (() => {
 
   // Draw a soft-edged shape on its own layer. The shape is drawn small and scaled back up,
   // which feathers its edges in every browser (Safari has no canvas blur filter).
+  const CAN_BLUR = (() => {
+    try { const c = document.createElement("canvas").getContext("2d"); c.filter = "blur(2px)"; return c.filter === "blur(2px)"; }
+    catch (e) { return false; }
+  })();
   function softLayer(w, h, soft, draw) {
+    if (CAN_BLUR) {
+      // Real blur: draw the shape sharp, then copy it through a blur filter
+      const sharp = document.createElement("canvas"); sharp.width = w; sharp.height = h;
+      const sc = sharp.getContext("2d"); sc.fillStyle = "#000"; draw(sc, 0);
+      const layer = document.createElement("canvas"); layer.width = w; layer.height = h;
+      const c = layer.getContext("2d"); c.filter = `blur(${Math.max(1, soft).toFixed(1)}px)`; c.drawImage(sharp, 0, 0);
+      return layer;
+    }
     const s = Math.max(1, soft);
     const small = document.createElement("canvas");
     small.width = Math.max(1, Math.round(w / s)); small.height = Math.max(1, Math.round(h / s));
@@ -862,33 +893,53 @@ const TRYON = (() => {
     const faceW = dist(P(234), P(454));
 
     if (colors.eyes) {
-      const eyeW = dist(P(33), P(133));
-      const layer = tint(softLayer(w, h, Math.max(1.5, eyeW * 0.09), (c, dx) => {
-        for (const eye of EYES) {
-          const lid = eye.lid.map(P), brow = eye.brow.map(P);
-          // Shade from the lash line up toward the brow, highest at the outer corner
-          const raised = lid.map((p, i) => {
-            const t = 0.62 - (i / (lid.length - 1)) * 0.2;
-            return lerp(p, { x: p.x, y: browYAt(brow, p.x) }, t);
-          });
-          // Extend slightly past the outer corner for a soft wing
-          const outer = lid[0], next = lid[1];
-          const wing = { x: outer.x + (outer.x - next.x) * 1.4, y: outer.y - eyeW * 0.12 };
-          c.beginPath(); polyPath(c, [wing, ...lid, ...raised.reverse()], dx); c.fill();
-        }
-      }), colors.eyes);
-      blend(ctx, layer, "multiply", 0.75 * amount);
-      blend(ctx, layer, "color", 0.3 * amount);
+      // Each eye gets its own size, so a turned head (one eye smaller) still blends right.
+      // Two layers: a dense one on the lid (lash line → crease) and a soft haze up to below the brow.
+      const lidLayer = document.createElement("canvas"); lidLayer.width = w; lidLayer.height = h;
+      const hazeLayer = document.createElement("canvas"); hazeLayer.width = w; hazeLayer.height = h;
+      for (const eye of EYES) {
+        const eyeW = dist(P(eye.outer), P(eye.inner));
+        if (eyeW < 4) continue; // eye too small or hidden
+        const lid = eye.lid.map(P), crease = eye.crease.map(P), upper = eye.upper.map(P);
+        // Top of the haze: a little past the upper ring, toward the brow (mesh points, so pose-aware)
+        const brow = eye.brow.map(P);
+        const top = upper.map((p, i) => {
+          const b = brow[Math.round(i / (upper.length - 1) * (brow.length - 1))];
+          return lerp(p, b, 0.25);
+        });
+        const wing = P(eye.wing);
+        const dense = softLayer(w, h, Math.max(1.5, eyeW * 0.09), (c) => {
+          c.beginPath(); polyPath(c, [...lid, ...[...crease].reverse()]); c.fill();
+        });
+        const haze = softLayer(w, h, Math.max(2, eyeW * 0.2), (c) => {
+          c.beginPath(); polyPath(c, [wing, ...lid, ...[...top].reverse()]); c.fill();
+        });
+        lidLayer.getContext("2d").drawImage(dense, 0, 0);
+        hazeLayer.getContext("2d").drawImage(haze, 0, 0);
+      }
+      tint(hazeLayer, colors.eyes); tint(lidLayer, colors.eyes);
+      blend(ctx, hazeLayer, "multiply", 0.5 * amount);
+      blend(ctx, hazeLayer, "color", 0.22 * amount);
+      blend(ctx, lidLayer, "multiply", 0.35 * amount);
+      blend(ctx, lidLayer, "color", 0.2 * amount);
     }
 
     if (colors.blush) {
       const layer = document.createElement("canvas"); layer.width = w; layer.height = h;
       const c = layer.getContext("2d");
       for (const ch of CHEEKS) {
-        const center = lerp(P(ch.c), P(ch.edge), 0.25), r = faceW * 0.15;
-        const g = c.createRadialGradient(center.x, center.y, 0, center.x, center.y, r);
+        // Size each cheek by its own width: on a turned face the far cheek is narrower
+        const cheekW = dist(P(ch.c), P(ch.edge));
+        if (cheekW < 4) continue;
+        const center = lerp(P(ch.c), P(ch.edge), 0.3);
+        const rx = cheekW * 0.6, ry = dist(P(ch.eye), P(ch.mouth)) * 0.32;
+        // Tilt the blush along the cheekbone (cheek point → face edge, slightly upward)
+        const a = Math.atan2(P(ch.edge).y - P(ch.c).y, P(ch.edge).x - P(ch.c).x);
+        c.save(); c.translate(center.x, center.y); c.rotate(a); c.scale(1, ry / rx);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, rx);
         g.addColorStop(0, colors.blush + "cc"); g.addColorStop(0.5, colors.blush + "66"); g.addColorStop(1, colors.blush + "00");
-        c.fillStyle = g; c.beginPath(); c.ellipse(center.x, center.y, r, r * 0.8, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, Math.PI * 2); c.fill();
+        c.restore();
       }
       blend(ctx, layer, "soft-light", 0.75 * amount);
       blend(ctx, layer, "multiply", 0.18 * amount);
@@ -1171,15 +1222,42 @@ async function shareLook(id) {
 // ---------- Try it on me ----------
 const TryOnUI = (() => {
   const dlg = document.getElementById("tryon"), body = document.getElementById("tryonBody");
-  let lookId = null, img = null, landmarks = null, amount = 0.8, layersOn = { eyes: true, blush: true, lips: true };
+  let lookId = null, img = null, landmarks = null, amount = 0.8;
+  const AREAS = [["eyes", "Eyeshadow"], ["blush", "Blush"], ["lips", "Lips"]];
+  // Per area: on/off, and either a shade key (from SHADES) or a custom hex color
+  let picks = {};
 
-  const colorsFor = id => {
-    const map = TRYON_SHADES[id] || {}, out = {};
-    for (const part of ["eyes", "blush", "lips"]) {
-      out[part] = map[part] && layersOn[part] ? { key: map[part], shade: shadeFor(map[part]) } : null;
-    }
-    return out;
+  function initPicks(id) {
+    const map = TRYON_SHADES[id] || {};
+    picks = {};
+    for (const [part] of AREAS) picks[part] = { on: !!map[part], key: map[part] || TRYON_OPTIONS[part][0], hex: null };
+  }
+  const currentShade = part => {
+    const p = picks[part];
+    return p.hex ? ["Custom color", p.hex] : shadeFor(p.key);
   };
+  // The swatches for an area: the look's own shade first, then the rest, with duplicate colors removed
+  function optionsFor(part) {
+    const own = (TRYON_SHADES[lookId] || {})[part];
+    const keys = [...new Set([own, ...TRYON_OPTIONS[part]].filter(Boolean))];
+    const seen = new Set();
+    return keys.map(k => [k, shadeFor(k)]).filter(([, s]) => !seen.has(s[1]) && seen.add(s[1]));
+  }
+
+  function areasHtml() {
+    return AREAS.map(([part, label]) => {
+      const p = picks[part], cur = currentShade(part);
+      const sw = optionsFor(part).map(([k, s]) =>
+        `<button class="sw ${!p.hex && p.key === k ? "sel" : ""}" data-sw="${part}" data-key="${k}" style="background:${s[1]}" title="${s[0]}" aria-label="${s[0]}"></button>`).join("");
+      return `<div class="area ${p.on ? "" : "off"}">
+        <div class="area-head"><b>${label}</b><span class="area-shade">${p.on ? cur[0] : "Off"}</span>
+          <button class="switch ${p.on ? "on" : ""}" data-toggle="${part}" role="switch" aria-checked="${p.on}" aria-label="${label} on or off"></button></div>
+        <div class="swatches">${sw}
+          <label class="sw custom ${p.hex ? "sel" : ""}" title="Pick any color"><span>+</span><input type="color" data-custom="${part}" value="${p.hex || cur[1]}" aria-label="Custom ${label.toLowerCase()} color"></label>
+        </div></div>`;
+    }).join("");
+  }
+  function refreshAreas() { const el = document.getElementById("areas"); if (el) el.innerHTML = areasHtml(); }
 
   function pickView() {
     body.innerHTML = `
@@ -1203,15 +1281,10 @@ const TryOnUI = (() => {
   }
 
   function stageView() {
-    const map = TRYON_SHADES[lookId] || {};
-    const parts = [["eyes", "Eyes"], ["blush", "Cheeks"], ["lips", "Lips"]].filter(([p]) => map[p]);
     body.innerHTML = `
       <div class="stage" id="stage"><canvas id="tryCanvas"></canvas><span class="compare-tag">Before</span></div>
       <div class="hint-compare">Press and hold the photo to see before</div>
-      <div class="layers">${parts.map(([p, label]) => {
-        const s = shadeFor(map[p]);
-        return `<button class="chip ${layersOn[p] ? "on" : ""}" data-layer="${p}"><i style="background:${s[1]}"></i>${label} · ${s[0]}</button>`;
-      }).join("")}</div>
+      <div class="areas" id="areas">${areasHtml()}</div>
       <label class="slider">Intensity <input type="range" id="amount" min="0" max="100" value="${Math.round(amount * 100)}"></label>
       <div class="sheet-foot">
         <button class="btn" data-pick="again">${icon("image")}New photo</button>
@@ -1230,8 +1303,9 @@ const TryOnUI = (() => {
 
   function draw() {
     const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
-    const c = colorsFor(lookId);
-    TRYON.render(canvas, img, landmarks, { eyes: c.eyes && c.eyes.shade[1], blush: c.blush && c.blush.shade[1], lips: c.lips && c.lips.shade[1] }, amount);
+    const col = {};
+    for (const [part] of AREAS) col[part] = picks[part].on ? currentShade(part)[1] : null;
+    TRYON.render(canvas, img, landmarks, col, amount);
   }
 
   // Load the photo, shrinking it to a size phones handle well, honoring EXIF rotation
@@ -1338,10 +1412,24 @@ const TryOnUI = (() => {
       document.getElementById("fileLib").click();
       return;
     }
-    const l = e.target.closest("[data-layer]");
-    if (l) { layersOn[l.dataset.layer] = !layersOn[l.dataset.layer]; l.classList.toggle("on"); draw(); return; }
+    const t = e.target.closest("[data-toggle]");
+    if (t) { const p = picks[t.dataset.toggle]; p.on = !p.on; refreshAreas(); draw(); return; }
+    const s = e.target.closest("[data-sw]");
+    if (s) { const p = picks[s.dataset.sw]; p.key = s.dataset.key; p.hex = null; p.on = true; refreshAreas(); draw(); return; }
     if (e.target.closest("[data-act='save-img']")) saveImage();
   });
+  // Custom color: repaint while dragging; rebuild the swatches only once the picker closes
+  body.addEventListener("input", e => {
+    const c = e.target.closest("[data-custom]"); if (!c) return;
+    const part = c.dataset.custom, p = picks[part]; p.hex = c.value; p.on = true;
+    const area = c.closest(".area");
+    area.classList.remove("off");
+    area.querySelector(".area-shade").textContent = "Custom color";
+    area.querySelectorAll(".sw").forEach(s => s.classList.toggle("sel", s === c.parentElement));
+    const sw = area.querySelector(".switch"); sw.classList.add("on"); sw.setAttribute("aria-checked", "true");
+    draw();
+  });
+  body.addEventListener("change", e => { if (e.target.closest("[data-custom]")) refreshAreas(); });
   ["fileCam", "fileLib"].forEach(id => document.getElementById(id).addEventListener("change", e => {
     handleFile(e.target.files[0]); e.target.value = "";
   }));
@@ -1351,7 +1439,7 @@ const TryOnUI = (() => {
 
   return {
     open(id) {
-      lookId = id; layersOn = { eyes: true, blush: true, lips: true };
+      lookId = id; initPicks(id);
       const L = LOOKS.find(l => l.id === id);
       document.getElementById("tryonTitle").textContent = `Try on ${L.name}`;
       document.getElementById("tryonSub").textContent = tone ? `Shades for ${TONES.find(t => t.id === tone).name.toLowerCase()} skin${undertone ? `, ${undertone}` : ""}` : "Medium shades";
