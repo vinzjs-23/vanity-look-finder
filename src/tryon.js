@@ -20,10 +20,42 @@ const TRYON = (() => {
     return landmarkerP;
   }
 
-  async function detect(source) {
+  // One tracker, switched between still photos and live video
+  let mode = "IMAGE";
+  async function setMode(m) {
     const lm = await load();
+    if (mode !== m) { await lm.setOptions({ runningMode: m }); mode = m; }
+    return lm;
+  }
+
+  async function detect(source) {
+    const lm = await setMode("IMAGE");
     const res = lm.detect(source);
     return res && res.faceLandmarks && res.faceLandmarks[0] ? res.faceLandmarks[0] : null;
+  }
+
+  // ---------- Live video ----------
+  let videoLm = null, lastTs = 0;
+  async function startVideo() { videoLm = await setMode("VIDEO"); }
+  function detectVideo(video) {
+    if (!videoLm || mode !== "VIDEO") return null;
+    lastTs = Math.max(lastTs + 1, performance.now());
+    const res = videoLm.detectForVideo(video, lastTs);
+    return res && res.faceLandmarks && res.faceLandmarks[0] ? res.faceLandmarks[0] : null;
+  }
+  // Steadies the face points between frames: holds still when the face is still (no jitter),
+  // follows quickly when it moves (no lag)
+  function smoother() {
+    let prev = null;
+    return lm => {
+      if (!lm) { prev = null; return null; }
+      if (!prev || prev.length !== lm.length) { prev = lm.map(p => ({ x: p.x, y: p.y, z: p.z })); return prev; }
+      const faceW = Math.hypot(lm[234].x - lm[454].x, lm[234].y - lm[454].y) || 0.1;
+      const move = Math.hypot(lm[1].x - prev[1].x, lm[1].y - prev[1].y) / faceW;
+      const a = Math.min(1, 0.28 + move * 14);
+      prev = lm.map((p, i) => ({ x: prev[i].x + (p.x - prev[i].x) * a, y: prev[i].y + (p.y - prev[i].y) * a, z: p.z }));
+      return prev;
+    };
   }
 
   // ---------- Face mesh points ----------
@@ -121,10 +153,35 @@ const TRYON = (() => {
     return layer;
   }
 
-  // Add a layer onto a mask at a given strength
-  function addTo(mask, layer, alpha) {
-    const c = mask.getContext("2d"); c.globalAlpha = alpha; c.drawImage(layer, 0, 0); c.globalAlpha = 1;
+  // Same soft shape, but only the small area around it is drawn and blurred (fast enough for live video).
+  // pts: points the shape covers; returns { c, x, y, w, h }: a small canvas and where it goes at full size.
+  function softPatch(soft, pts, draw) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of pts) { if (p.x < minX) minX = p.x; if (p.x > maxX) maxX = p.x; if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; }
+    const pad = soft * 2.2 + 2;
+    const x = Math.floor(minX - pad), y = Math.floor(minY - pad);
+    const W = Math.max(1, Math.ceil(maxX + pad) - x), H = Math.max(1, Math.ceil(maxY + pad) - y);
+    const f = Math.max(1, soft / 5);
+    const sw = Math.max(1, Math.ceil(W / f)), sh = Math.max(1, Math.ceil(H / f));
+    const small = newCanvas(sw, sh), sc = small.getContext("2d", { willReadFrequently: true });
+    sc.setTransform(sw / W, 0, 0, sh / H, -x * sw / W, -y * sh / H); sc.fillStyle = "#000";
+    draw(sc);
+    const r = Math.max(1, Math.round(soft / f / 1.7));
+    const data = sc.getImageData(0, 0, sw, sh), px = data.data;
+    const a = new Float32Array(sw * sh);
+    for (let i = 0, j = 3; i < a.length; i++, j += 4) a[i] = px[j];
+    boxBlurAlpha(a, sw, sh, r, 0, 0, sw, sh);
+    for (let i = 0, j = 3; i < a.length; i++, j += 4) { px[j - 3] = px[j - 2] = px[j - 1] = 0; px[j] = a[i]; }
+    sc.setTransform(1, 0, 0, 1, 0, 0); sc.putImageData(data, 0, 0);
+    return { c: small, x, y, w: W, h: H };
   }
+  function putPatch(ctx, p, alpha = 1, op = "source-over", ox = 0, oy = 0) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = op;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(p.c, p.x - ox, p.y - oy, p.w, p.h); ctx.restore();
+  }
+  const boxAround = (c, r) => [{ x: c.x - r, y: c.y - r }, { x: c.x + r, y: c.y + r }];
+
   // Colored copy of a mask
   function colored(mask, color) {
     const out = newCanvas(mask.width, mask.height), c = out.getContext("2d");
@@ -138,7 +195,7 @@ const TRYON = (() => {
 
   // ---------- Masks (built once per photo, then only re-colored) ----------
   function eyeMask(w, h, P) {
-    const mask = newCanvas(w, h);
+    const mask = newCanvas(w, h), mctx = mask.getContext("2d");
     for (const eye of EYES) {
       const eyeW = dist(P(eye.outer), P(eye.inner));
       if (eyeW < 4) continue; // eye too small or hidden
@@ -149,56 +206,62 @@ const TRYON = (() => {
       // "Up" for this eye, from the lash line toward the brow bone (works for tilted heads and both eyes)
       const lidMid = lid[4], upMid = upper[4];
       const ul = dist(lidMid, upMid) || 1, up = { x: (upMid.x - lidMid.x) / ul, y: (upMid.y - lidMid.y) / ul };
-      // Top edge of the wash: a little above the brow-bone ring, toward the brow
       const top = upper.map((p, i) => lerp(p, brow[Math.round(i / (upper.length - 1) * (brow.length - 1))], 0.2));
+      const zc = lerp(lidMid, upMid, 0.35);
+
+      // Work on a small canvas around this eye only
+      const R = eyeW * 2.4, ex = Math.floor(zc.x - R), ey = Math.floor(zc.y - R), es = Math.ceil(R * 2);
+      const E = newCanvas(es, es), ec = E.getContext("2d");
+      const poly = pts => c => { c.beginPath(); polyPath(c, pts); c.fill(); };
+      const put = (p, a) => putPatch(ec, p, a, "source-over", ex, ey);
 
       // 1. Wash: lash line up toward the brow, very soft, so it melts into the skin
-      addTo(mask, softLayer(w, h, eyeW * 0.3, c => { c.beginPath(); polyPath(c, [...lid, ...[...top].reverse()]); c.fill(); }), 0.55);
+      const wash = [...lid, ...[...top].reverse()];
+      put(softPatch(eyeW * 0.3, wash, poly(wash)), 0.55);
       // 2. Lid color: lash line to crease
-      addTo(mask, softLayer(w, h, eyeW * 0.14, c => { c.beginPath(); polyPath(c, [...lid, ...[...crease].reverse()]); c.fill(); }), 0.6);
+      const lidA = [...lid, ...[...crease].reverse()];
+      put(softPatch(eyeW * 0.14, lidA, poly(lidA)), 0.6);
       // 3. Outer "V": depth at the outer corner, swept up and out along the eye's own axis
       const vC = lerp(lerp(outer, crease[1], 0.55), { x: outer.x + ax.x * eyeW * 0.12, y: outer.y + ax.y * eyeW * 0.12 }, 0.5);
-      addTo(mask, softLayer(w, h, eyeW * 0.18, c => {
+      put(softPatch(eyeW * 0.18, boxAround(vC, eyeW * 0.32), c => {
         c.save(); c.translate(vC.x, vC.y); c.rotate(Math.atan2(ax.y + up.y * 0.4, ax.x + up.x * 0.4));
         c.beginPath(); c.ellipse(0, 0, eyeW * 0.32, eyeW * 0.2, 0, 0, Math.PI * 2); c.fill(); c.restore();
       }), 0.65);
       // 4. Lash-line depth: a thin band hugging the upper lashes
       const lashTop = lid.map((p, i) => lerp(p, crease[i], 0.35));
-      addTo(mask, softLayer(w, h, eyeW * 0.06, c => { c.beginPath(); polyPath(c, [...lid, ...[...lashTop].reverse()]); c.fill(); }), 0.35);
+      const lash = [...lid, ...[...lashTop].reverse()];
+      put(softPatch(eyeW * 0.06, lash, poly(lash)), 0.35);
       // 5. Lower lash smudge, outer two-thirds only
       const n = Math.ceil(lowLid.length * 0.66);
       const lowIn = lowLid.slice(0, n), lowOut = lowIn.map((p, i) => lerp(p, lowRing[i], 0.7));
-      addTo(mask, softLayer(w, h, eyeW * 0.07, c => { c.beginPath(); polyPath(c, [...lowIn, ...[...lowOut].reverse()]); c.fill(); }), 0.32);
+      const low = [...lowIn, ...[...lowOut].reverse()];
+      put(softPatch(eyeW * 0.07, low, poly(low)), 0.32);
 
-      // Lighter toward the inner corner, deepest at the outer corner
-      const mc = mask.getContext("2d");
-      const span = eyeW * 1.6;
-      const gx0 = inner.x - ax.x * eyeW * 0.3, gy0 = inner.y - ax.y * eyeW * 0.3;
-      const g = mc.createLinearGradient(gx0, gy0, gx0 + ax.x * span, gy0 + ax.y * span);
-      g.addColorStop(0, "rgba(0,0,0,0.45)"); g.addColorStop(0.55, "rgba(0,0,0,0.9)"); g.addColorStop(1, "rgba(0,0,0,1)");
-      // Apply the gradient only around this eye
-      const region = newCanvas(w, h), rc = region.getContext("2d");
-      rc.fillStyle = "#000"; rc.fillRect(0, 0, w, h);
-      const zone = softLayer(w, h, eyeW * 0.4, c => {
-        const zc = lerp(lidMid, upMid, 0.35);
+      // Lighter toward the inner corner, deepest at the outer corner (only inside a soft zone around the eye)
+      const zone = softPatch(eyeW * 0.4, boxAround(zc, eyeW * 1.15), c => {
         c.save(); c.translate(zc.x, zc.y); c.rotate(Math.atan2(ax.y, ax.x));
         c.beginPath(); c.ellipse(0, 0, eyeW * 1.15, eyeW * 1.0, 0, 0, Math.PI * 2); c.fill(); c.restore();
       });
-      rc.globalCompositeOperation = "destination-out"; rc.drawImage(zone, 0, 0);
-      rc.globalCompositeOperation = "source-over";
-      const grad = newCanvas(w, h), gc = grad.getContext("2d"); gc.fillStyle = g; gc.fillRect(0, 0, w, h);
-      gc.globalCompositeOperation = "destination-in"; gc.drawImage(zone, 0, 0);
+      const span = eyeW * 1.6;
+      const gx0 = inner.x - ax.x * eyeW * 0.3 - ex, gy0 = inner.y - ax.y * eyeW * 0.3 - ey;
+      const region = newCanvas(es, es), rc = region.getContext("2d");
+      rc.fillStyle = "#000"; rc.fillRect(0, 0, es, es);
+      putPatch(rc, zone, 1, "destination-out", ex, ey);
+      const grad = newCanvas(es, es), gc = grad.getContext("2d");
+      const g = gc.createLinearGradient(gx0, gy0, gx0 + ax.x * span, gy0 + ax.y * span);
+      g.addColorStop(0, "rgba(0,0,0,0.45)"); g.addColorStop(0.55, "rgba(0,0,0,0.9)"); g.addColorStop(1, "rgba(0,0,0,1)");
+      gc.fillStyle = g; gc.fillRect(0, 0, es, es);
+      putPatch(gc, zone, 1, "destination-in", ex, ey);
       rc.drawImage(grad, 0, 0);
-      mc.globalCompositeOperation = "destination-in"; mc.drawImage(region, 0, 0); mc.globalCompositeOperation = "source-over";
+      ec.globalCompositeOperation = "destination-in"; ec.drawImage(region, 0, 0); ec.globalCompositeOperation = "source-over";
+      mctx.drawImage(E, ex, ey);
     }
     // Keep the eyes themselves clear: cut out the eye opening with a soft edge
-    const mc = mask.getContext("2d");
     for (const eye of EYES) {
       const eyeW = dist(P(eye.outer), P(eye.inner)); if (eyeW < 4) continue;
-      const hole = softLayer(w, h, eyeW * 0.035, c => { c.beginPath(); polyPath(c, [...eye.lid.map(P), ...[...eye.lowLid.map(P)].reverse()]); c.fill(); });
-      mc.globalCompositeOperation = "destination-out"; mc.drawImage(hole, 0, 0);
+      const open = [...eye.lid.map(P), ...[...eye.lowLid.map(P)].reverse()];
+      putPatch(mctx, softPatch(eyeW * 0.035, open, c => { c.beginPath(); polyPath(c, open); c.fill(); }), 1, "destination-out");
     }
-    mc.globalCompositeOperation = "source-over";
     return mask;
   }
 
@@ -221,7 +284,9 @@ const TRYON = (() => {
 
   function lipMask(w, h, P, faceW) {
     const outer = LIPS_OUT.map(P), inner = LIPS_IN.map(P);
-    return softLayer(w, h, Math.max(1.5, faceW * 0.008), c => { c.beginPath(); polyPath(c, outer); polyPath(c, inner); c.fill("evenodd"); });
+    const mask = newCanvas(w, h);
+    putPatch(mask.getContext("2d"), softPatch(Math.max(1.5, faceW * 0.008), outer, c => { c.beginPath(); polyPath(c, outer); polyPath(c, inner); c.fill("evenodd"); }));
+    return mask;
   }
 
   // ---------- Skin filter ----------
@@ -331,5 +396,5 @@ const TRYON = (() => {
     }
   }
 
-  return { load, detect, render };
+  return { load, detect, render, startVideo, detectVideo, smoother };
 })();
