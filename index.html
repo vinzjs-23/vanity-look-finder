@@ -238,7 +238,7 @@
   .cam { position: relative; border-radius: var(--r); overflow: hidden; background: #000; aspect-ratio: 4 / 3; }
   .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
   .cam .guide { position: absolute; inset: 12% 28%; border: 2px dashed rgb(255 255 255 / .55); border-radius: 50%; pointer-events: none; transition: opacity .3s; }
-  @media (max-width: 600px) { .cam { aspect-ratio: 4 / 5; max-height: 52vh; } }
+  @media (max-width: 600px) { .cam { aspect-ratio: 4 / 5; max-height: 46vh; margin: 0 auto; } }
   .cam canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; opacity: 0; transition: opacity .2s; }
   .cam { touch-action: none; user-select: none; -webkit-user-select: none; }
   .cam.live-on canvas { opacity: 1; }
@@ -253,6 +253,8 @@
   .live-tab.on { border-color: var(--text); color: var(--text); }
   .live-tab .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
   .live-tab .dot.off { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .live-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--text-2); font-size: 13px; line-height: 1.4; }
+  .live-note svg.i { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--accent); }
   .live-sw { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
   .live-sw::-webkit-scrollbar { display: none; }
   .live-sw .sw { flex: none; }
@@ -1565,7 +1567,7 @@ const TryOnUI = (() => {
     canvas.width = img.width; canvas.height = img.height;
     draw();
     const stage = document.getElementById("stage");
-    const before = on => { stage.classList.toggle("comparing", on); on ? TRYON.render(canvas, img, landmarks, {}, 0) : draw(); };
+    const before = on => { stage.classList.toggle("comparing", on); if (on) { TRYON.render(canvas, img, landmarks, {}, 0); watermark(canvas, TAGLINE); } else draw(); };
     stage.addEventListener("pointerdown", () => before(true));
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => stage.addEventListener(ev, () => before(false)));
   }
@@ -1580,6 +1582,7 @@ const TryOnUI = (() => {
     const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
     const { col, amt } = current();
     TRYON.render(canvas, img, landmarks, col, amt, skinOn ? skinAmt : 0);
+    watermark(canvas, TAGLINE); // shown while editing, exactly as it will be saved
   }
 
   // Load the photo, shrinking it to a size phones handle well, honoring EXIF rotation
@@ -1598,6 +1601,8 @@ const TryOnUI = (() => {
 
   // ----- Live camera with live makeup (works on computers and phones; needs https or localhost) -----
   let stream = null, liveRaf = 0, livePart = "eyes";
+  const LIVE_AMT = 0.4; // makeup strength in the live camera preview
+  const TAGLINE = "Find your look";
   function stopCamera() {
     cancelAnimationFrame(liveRaf); liveRaf = 0;
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
@@ -1626,7 +1631,7 @@ const TryOnUI = (() => {
       <div class="cam" id="cam"><video id="camVideo" playsinline autoplay muted></video><canvas id="liveCanvas" aria-label="Live makeup preview"></canvas>
         <div class="guide"></div><span class="live-badge" id="liveBadge"><span class="spinner"></span>Starting live makeup…</span>
         <span class="compare-tag">Before</span></div>
-      <div class="hint-compare">Hold the picture to see before</div>
+      <div class="live-note">${icon("info")}<span>Live preview shows makeup at 40%. You can adjust the intensity after you take the photo. Hold the picture to see before.</span></div>
       <div id="liveBar">${liveBarHtml()}</div>
       <div class="shutter-row">
         <button class="btn" data-pick="again">Cancel</button>
@@ -1659,6 +1664,8 @@ const TryOnUI = (() => {
       ctx.translate(c.width, 0); ctx.scale(-1, 1); // mirror, so it matches the preview
       ctx.drawImage(video, 0, 0, c.width, c.height);
       stopCamera();
+      // The photo starts at the same 40% as the live preview; the sliders adjust it from there
+      for (const [part] of AREAS) picks[part].amt = LIVE_AMT;
       processImage(c);
     });
   }
@@ -1692,8 +1699,8 @@ const TryOnUI = (() => {
       }
       if (holding || !face) { ctx.drawImage(video, 0, 0, w, h); }
       else {
-        const { col, amt } = current();
-        TRYON.render(canvas, video, face, col, amt);
+        const { col } = current();
+        TRYON.render(canvas, video, face, col, LIVE_AMT); // live preview is always 40%
       }
       if (face) { if (!found) { found = true; cam.classList.add("live-on"); } setBadge(""); }
       else setBadge(found ? "Looking for your face…" : `<span class="spinner"></span>Looking for your face…`);
@@ -1769,7 +1776,7 @@ const TryOnUI = (() => {
     } else {
       out = after;
     }
-    watermark(out, "Find your look");
+    watermark(out, TAGLINE);
     return out;
   }
 
