@@ -198,6 +198,53 @@
   .box.missing { background: var(--warn-soft); color: var(--warn-text); } .box.missing svg.i { color: var(--warn); }
   .tip { display: flex; gap: 12px; padding: 14px; border-radius: 12px; font-size: 14px; color: var(--text-2); background: var(--surface-2); margin-top: var(--size-2); }
   .tip svg.i { color: #ca8a04; }
+  /* Look actions */
+  .actions { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin: var(--size-3) 0 var(--size-2); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--text); transition: background .15s, border-color .15s, color .15s, transform .15s var(--ease-3); }
+  .btn:hover { border-color: var(--text-3); }
+  .btn:active { transform: scale(.97); }
+  .btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+  .btn.primary:hover { opacity: .9; }
+  .btn.icon { width: 44px; padding: 0; }
+  .btn.saved { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
+  .btn.saved svg.i { fill: currentColor; }
+  .heart-mini { position: absolute; bottom: 12px; left: 12px; width: 32px; height: 32px; border-radius: 50%; background: rgb(255 255 255 / .92); color: var(--accent); display: grid; place-items: center; }
+  .heart-mini svg.i { width: 16px; height: 16px; fill: currentColor; }
+
+  /* Try-on sheet */
+  dialog.sheet { border: 0; padding: 0; width: min(560px, 100vw); max-height: min(92vh, 900px); border-radius: var(--r-lg); background: var(--surface); color: var(--text); box-shadow: var(--shadow-6); overflow: hidden; }
+  dialog.sheet::backdrop { background: rgb(10 10 14 / .55); backdrop-filter: blur(4px); }
+  @media (max-width: 600px) { dialog.sheet { margin: auto 0 0; width: 100vw; max-width: 100vw; border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: 94vh; } }
+  .sheet-in { display: flex; flex-direction: column; max-height: inherit; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding: var(--size-3) var(--size-4); border-bottom: 1px solid var(--line); }
+  .sheet-head b { font: 700 17px var(--font-head); }
+  .sheet-head small { display: block; color: var(--text-3); font-size: 12px; }
+  .sheet-body { padding: var(--size-4); overflow-y: auto; }
+  .pick { display: grid; gap: 10px; text-align: center; padding: var(--size-6) var(--size-3); border: 1px dashed var(--line); border-radius: var(--r); }
+  .pick .ico { width: 56px; height: 56px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; margin: 0 auto 4px; }
+  .pick .ico svg.i { width: 26px; height: 26px; }
+  .pick-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .privacy { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; color: var(--text-3); margin-top: var(--size-3); }
+  .privacy svg.i { width: 15px; height: 15px; margin-top: 1px; }
+  .stage { position: relative; border-radius: var(--r); overflow: hidden; background: var(--surface-2); touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage canvas { display: block; width: 100%; height: auto; }
+  .stage .compare-tag { position: absolute; top: 10px; left: 10px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; opacity: 0; transition: opacity .15s; }
+  .stage.comparing .compare-tag { opacity: 1; }
+  .status { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 14px; color: var(--text-2); padding: var(--size-6) 0; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status.error { color: var(--warn); flex-direction: column; text-align: center; }
+  .layers { display: flex; gap: 6px; flex-wrap: wrap; margin-top: var(--size-3); }
+  .layers .chip i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
+  .slider { display: flex; align-items: center; gap: 12px; margin-top: var(--size-3); font-size: 13px; color: var(--text-2); }
+  .slider input { flex: 1; accent-color: var(--accent); }
+  .sheet-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: var(--size-4); }
+  .hint-compare { text-align: center; font-size: 12px; color: var(--text-3); margin-top: 8px; }
+  .shared-banner { margin-bottom: var(--size-3); }
+  button.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+  .chip svg.i { width: 14px; height: 14px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--ease-out-3); z-index: 50; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .panel.flash { animation: flash .9s var(--ease-out-3); }
   @keyframes flash { from { box-shadow: var(--shadow-2), 0 0 0 0 rgb(190 24 93 / .35); } to { box-shadow: var(--shadow-2), 0 0 0 14px rgb(190 24 93 / 0); } }
   footer { text-align: center; font-size: 12px; color: var(--text-3); padding: 0 var(--size-5) var(--size-8); }
@@ -262,6 +309,18 @@
     <div class="results" id="results"></div>
   </section>
 </main>
+<dialog class="sheet" id="tryon" aria-labelledby="tryonTitle">
+  <div class="sheet-in">
+    <div class="sheet-head">
+      <div><b id="tryonTitle">Try it on</b><small id="tryonSub"></small></div>
+      <button class="btn icon" id="tryonClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sheet-body" id="tryonBody"></div>
+  </div>
+</dialog>
+<input type="file" id="fileCam" accept="image/*" capture="user" hidden>
+<input type="file" id="fileLib" accept="image/*" hidden>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <footer>Sample photos from <a href="https://unsplash.com">Unsplash</a> · <a href="https://github.com/vinzjs-23/vanity-look-finder">Open source on GitHub</a></footer>
 
 <script>
@@ -277,6 +336,13 @@ const ICONS = {
   chevron: '<path d="m6 9 6 6 6-6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/>',
+  camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  wand: '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/>',
 };
 const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -304,10 +370,12 @@ const CATEGORIES = [
 ];
 const NAMES = Object.fromEntries(CATEGORIES.flatMap(c => c.items));
 
-// Sample photos (Unsplash), embedded by build.ps1 so the app works offline
+// Sample photos (Unsplash), listed by build.ps1 from images/
 const PHOTOS = /*__PHOTOS__*/;
 
 /*__LOOKS__*/
+
+/*__TRYON__*/
 
 // ---------- State ----------
 const KEY = "vanity-owned-v1", TKEY = "vanity-tone-v1";
@@ -318,10 +386,23 @@ try {
   const t = JSON.parse(localStorage.getItem(TKEY) || "{}"); tone = t.tone || null; undertone = t.undertone || null;
 } catch (e) {}
 let openId = null, tagFilter = "All", revealed = false;
+// A shared link (?look=<id>) opens straight onto that look
+let sharedId = null;
+try { const q = new URLSearchParams(location.search).get("look"); if (q && LOOKS.some(l => l.id === q)) { sharedId = q; openId = q; } } catch (e) {}
+const SKEY = "vanity-saved-v1";
+let saved = new Set();
+try { saved = new Set(JSON.parse(localStorage.getItem(SKEY) || "[]")); } catch (e) {}
 const save = () => { try {
   localStorage.setItem(KEY, JSON.stringify([...owned]));
   localStorage.setItem(TKEY, JSON.stringify({ tone, undertone }));
+  localStorage.setItem(SKEY, JSON.stringify([...saved]));
 } catch (e) {} };
+
+let toastTimer = null;
+function toast(msg) {
+  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
 const PRESETS = {
   basic: ["foundation", "concealer", "powder", "powderblush", "neutralshadow", "mascara", "brow", "nudelip", "balm"],
   none: []
@@ -361,9 +442,9 @@ function renderInventory() {
 }
 
 function renderFilter() {
-  const tags = ["All", "Ready now", ...new Set(LOOKS.flatMap(l => l.tags))];
+  const tags = ["All", "Ready now", "Saved", ...new Set(LOOKS.flatMap(l => l.tags))];
   document.getElementById("filter").innerHTML = tags.map(t =>
-    `<button class="chip ${t === tagFilter ? "on" : ""}" data-tag="${t}">${t}</button>`).join("");
+    `<button class="chip ${t === tagFilter ? "on" : ""}" data-tag="${t}">${t === "Saved" ? icon("heart") : ""}${t}${t === "Saved" && saved.size ? ` · ${saved.size}` : ""}</button>`).join("");
 }
 
 function shadeGuide(L) {
@@ -386,7 +467,7 @@ function renderResults() {
   document.getElementById("nav2").classList.toggle("on", revealed);
   const all = LOOKS.map(evaluate).sort((a, b) => b.score - a.score);
 
-  if (!revealed) {
+  if (!revealed && !sharedId) {
     document.getElementById("readyCount").textContent = "";
     el.innerHTML = owned.size
       ? `<div class="empty"><div class="ico">${icon("sparkles")}</div><b>${plural(owned.size, "product")} selected</b>Tap <strong>See my looks</strong> when you're ready.</div>`
@@ -396,15 +477,26 @@ function renderResults() {
   const readyN = all.filter(r => r.ready).length;
   document.getElementById("readyCount").textContent = `${readyN} ready to wear`;
 
-  let list = all;
-  if (tagFilter === "Ready now") list = all.filter(r => r.ready);
+  let list = all, banner = "";
+  if (sharedId) {
+    list = all.filter(r => r.look.id === sharedId);
+    banner = `<div class="box ready shared-banner">${icon("share")}<div><b>Someone shared this look with you</b>Pick your products to see how close you are. <button class="link" data-act="unshare">See my own looks</button></div></div>`;
+  }
+  else if (tagFilter === "Ready now") list = all.filter(r => r.ready);
+  else if (tagFilter === "Saved") list = all.filter(r => saved.has(r.look.id));
   else if (tagFilter !== "All") list = all.filter(r => r.look.tags.includes(tagFilter));
-  if (!list.length) { el.innerHTML = `<div class="empty"><div class="ico">${icon("bag")}</div><b>No looks here yet</b>Add a few more products to unlock one.</div>`; return; }
-  list = list.slice(0, 3);
+  if (!list.length) {
+    el.innerHTML = tagFilter === "Saved"
+      ? `<div class="empty"><div class="ico">${icon("heart")}</div><b>No saved looks yet</b>Tap the heart on any look to keep it here.</div>`
+      : `<div class="empty"><div class="ico">${icon("bag")}</div><b>No looks here yet</b>Add a few more products to unlock one.</div>`;
+    return;
+  }
+  // Suggestions show the top 3. Saved and shared looks show all of them.
+  if (tagFilter !== "Saved" && !sharedId) list = list.slice(0, 3);
   if (openId === null || !list.some(r => r.look.id === openId)) openId = list[0].look.id;
   const topId = all[0].look.id;
 
-  el.innerHTML = list.map((r, idx) => {
+  el.innerHTML = banner + list.map((r, idx) => {
     const L = r.look;
     const step = s => s.have
       ? `<li class="have"><span class="st">${icon("check")}</span><span><span class="step-name">${s.label}</span> <span class="step-prod">· ${NAMES[s.have]}</span>${s.sub ? `<span class="sub">Stand-in. Ideally ${NAMES[s.options[0]].toLowerCase()}</span>` : ""}</span></li>`
@@ -416,7 +508,8 @@ function renderResults() {
     return `
     <article class="look ${open ? "open" : ""}" data-look="${L.id}">
       <div class="photo look-toggle" role="img" aria-label="Sample of the ${L.name} look" style="background-image:url('${PHOTOS[L.id]}')">
-        <span class="badge rank">#${idx + 1}</span>${L.id === topId ? `<span class="badge best">Best match</span>` : ""}
+        ${tagFilter === "Saved" || sharedId ? "" : `<span class="badge rank">#${idx + 1}</span>`}${L.id === topId && !sharedId ? `<span class="badge best">Best match</span>` : ""}
+        ${saved.has(L.id) ? `<span class="heart-mini" title="Saved">${icon("heart")}</span>` : ""}
         <span class="credit">Sample photo · Unsplash</span>
       </div>
       <div class="look-head look-toggle" aria-expanded="${open}">
@@ -430,6 +523,11 @@ function renderResults() {
         <div class="meta">
           <span class="pill ${r.ready ? "ok" : "no"}">${r.ready ? icon("check") + "Ready to wear" : icon("x") + plural(r.missing.length, "product") + " missing"}</span>
           <span>${icon("clock")}${L.time}</span><span>${L.tags.join(" · ")}</span>
+        </div>
+        <div class="actions">
+          <button class="btn primary" data-act="tryon">${icon("wand")}Try it on me</button>
+          <button class="btn icon ${saved.has(L.id) ? "saved" : ""}" data-act="save" aria-pressed="${saved.has(L.id)}" aria-label="${saved.has(L.id) ? "Remove from saved" : "Save this look"}" title="${saved.has(L.id) ? "Saved" : "Save"}">${icon("heart")}</button>
+          <button class="btn icon" data-act="share" aria-label="Share this look" title="Share">${icon("share")}</button>
         </div>
         <h3>Steps</h3>
         <ul class="steps">${r.req.map(step).join("")}</ul>
@@ -504,10 +602,177 @@ document.getElementById("filter").addEventListener("click", e => {
 });
 document.getElementById("results").addEventListener("click", e => {
   if (e.target.closest("[data-goto]")) { document.getElementById("tones").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+  const act = e.target.closest("[data-act]");
+  if (act) {
+    const look = act.closest(".look"), id = look && look.dataset.look;
+    if (act.dataset.act === "save") {
+      const L = LOOKS.find(l => l.id === id);
+      if (saved.has(id)) { saved.delete(id); toast("Removed from saved"); } else { saved.add(id); toast(`${L.name} saved`); }
+      save(); renderFilter(); renderResults();
+    } else if (act.dataset.act === "share") shareLook(id);
+    else if (act.dataset.act === "tryon") TryOnUI.open(id);
+    else if (act.dataset.act === "unshare") {
+      sharedId = null; openId = null;
+      try { history.replaceState(null, "", location.pathname); } catch (err) {}
+      renderAll();
+    }
+    return;
+  }
   const t = e.target.closest(".look-toggle"); if (!t) return;
   const id = t.closest(".look").dataset.look;
   openId = openId === id ? "" : id; renderResults();
 });
+
+// ---------- Share ----------
+async function shareLook(id) {
+  const L = LOOKS.find(l => l.id === id);
+  const url = location.origin + location.pathname + "?look=" + id;
+  const text = `${L.name}: ${L.vibe} Try this look with the makeup you already own.`;
+  if (navigator.share) {
+    try { await navigator.share({ title: `${L.name} · Vanity`, text, url }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast("Link copied"); }
+  catch (e) { prompt("Copy this link:", url); }
+}
+
+// ---------- Try it on me ----------
+const TryOnUI = (() => {
+  const dlg = document.getElementById("tryon"), body = document.getElementById("tryonBody");
+  let lookId = null, img = null, landmarks = null, amount = 0.8, layersOn = { eyes: true, blush: true, lips: true };
+
+  const colorsFor = id => {
+    const map = TRYON_SHADES[id] || {}, out = {};
+    for (const part of ["eyes", "blush", "lips"]) {
+      out[part] = map[part] && layersOn[part] ? { key: map[part], shade: shadeFor(map[part]) } : null;
+    }
+    return out;
+  };
+
+  function pickView() {
+    body.innerHTML = `
+      <div class="pick">
+        <div class="ico">${icon("camera")}</div>
+        <b>Add a photo of your face</b>
+        <span style="color:var(--text-2);font-size:14px">Face the camera in good, even light, with your hair off your face.</span>
+        <div class="pick-btns">
+          <button class="btn primary" data-pick="cam">${icon("camera")}Take a selfie</button>
+          <button class="btn" data-pick="lib">${icon("image")}Choose a photo</button>
+        </div>
+      </div>
+      <div class="privacy">${icon("shield")}<span>Your photo stays on this device. It is never uploaded or saved.</span></div>
+      ${tone ? "" : `<div class="privacy">${icon("palette")}<span>Choose your skin tone first for shades that suit you. Until then, medium shades are used.</span></div>`}`;
+    TRYON.load().catch(() => {}); // warm up the face tracker while they pick
+  }
+
+  function statusView(msg) { body.innerHTML = `<div class="status"><span class="spinner"></span>${msg}</div>`; }
+  function errorView(msg) {
+    body.innerHTML = `<div class="status error"><b>${msg}</b><div class="pick-btns"><button class="btn" data-pick="again">Try another photo</button></div></div>`;
+  }
+
+  function stageView() {
+    const map = TRYON_SHADES[lookId] || {};
+    const parts = [["eyes", "Eyes"], ["blush", "Cheeks"], ["lips", "Lips"]].filter(([p]) => map[p]);
+    body.innerHTML = `
+      <div class="stage" id="stage"><canvas id="tryCanvas"></canvas><span class="compare-tag">Before</span></div>
+      <div class="hint-compare">Press and hold the photo to see before</div>
+      <div class="layers">${parts.map(([p, label]) => {
+        const s = shadeFor(map[p]);
+        return `<button class="chip ${layersOn[p] ? "on" : ""}" data-layer="${p}"><i style="background:${s[1]}"></i>${label} · ${s[0]}</button>`;
+      }).join("")}</div>
+      <label class="slider">Intensity <input type="range" id="amount" min="0" max="100" value="${Math.round(amount * 100)}"></label>
+      <div class="sheet-foot">
+        <button class="btn" data-pick="again">${icon("image")}New photo</button>
+        <button class="btn primary" data-act="save-img">${icon("download")}Save image</button>
+      </div>
+      <div class="privacy">${icon("shield")}<span>Shades are a preview. Real products look different depending on light and finish.</span></div>`;
+    const canvas = document.getElementById("tryCanvas");
+    canvas.width = img.width; canvas.height = img.height;
+    draw();
+    const stage = document.getElementById("stage");
+    const before = on => { stage.classList.toggle("comparing", on); on ? TRYON.render(canvas, img, landmarks, {}, 0) : draw(); };
+    stage.addEventListener("pointerdown", () => before(true));
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => stage.addEventListener(ev, () => before(false)));
+    document.getElementById("amount").addEventListener("input", e => { amount = e.target.value / 100; draw(); });
+  }
+
+  function draw() {
+    const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
+    const c = colorsFor(lookId);
+    TRYON.render(canvas, img, landmarks, { eyes: c.eyes && c.eyes.shade[1], blush: c.blush && c.blush.shade[1], lips: c.lips && c.lips.shade[1] }, amount);
+  }
+
+  // Load the photo, shrinking it to a size phones handle well, honoring EXIF rotation
+  async function loadPhoto(file) {
+    const MAX = 1280;
+    let src;
+    try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    catch (e) {
+      src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    }
+    const w = src.width, h = src.height, s = Math.min(1, MAX / Math.max(w, h));
+    const c = document.createElement("canvas"); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    c.getContext("2d").drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  async function handleFile(file) {
+    if (!file) return;
+    statusView("Finding your face…");
+    try {
+      img = await loadPhoto(file);
+      landmarks = await TRYON.detect(img);
+    } catch (e) {
+      console.error(e);
+      errorView(navigator.onLine === false ? "Try-on needs an internet connection the first time." : "Couldn't start the face tracker. Please try again.");
+      return;
+    }
+    if (!landmarks) { errorView("We couldn't find a face. Try a clear, front-facing photo."); return; }
+    stageView();
+  }
+
+  function saveImage() {
+    const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
+    const name = `vanity-${lookId}.jpg`;
+    canvas.toBlob(async blob => {
+      const file = new File([blob], name, { type: "image/jpeg" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: "My Vanity look" }); return; } catch (e) { if (e.name === "AbortError") return; }
+      }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, "image/jpeg", 0.92);
+  }
+
+  body.addEventListener("click", e => {
+    const p = e.target.closest("[data-pick]");
+    if (p) {
+      if (p.dataset.pick === "again") { pickView(); return; }
+      document.getElementById(p.dataset.pick === "cam" ? "fileCam" : "fileLib").click();
+      return;
+    }
+    const l = e.target.closest("[data-layer]");
+    if (l) { layersOn[l.dataset.layer] = !layersOn[l.dataset.layer]; l.classList.toggle("on"); draw(); return; }
+    if (e.target.closest("[data-act='save-img']")) saveImage();
+  });
+  ["fileCam", "fileLib"].forEach(id => document.getElementById(id).addEventListener("change", e => {
+    handleFile(e.target.files[0]); e.target.value = "";
+  }));
+  document.getElementById("tryonClose").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => { img = null; landmarks = null; body.innerHTML = ""; });
+
+  return {
+    open(id) {
+      lookId = id; layersOn = { eyes: true, blush: true, lips: true };
+      const L = LOOKS.find(l => l.id === id);
+      document.getElementById("tryonTitle").textContent = `Try on ${L.name}`;
+      document.getElementById("tryonSub").textContent = tone ? `Shades for ${TONES.find(t => t.id === tone).name.toLowerCase()} skin${undertone ? `, ${undertone}` : ""}` : "Medium shades";
+      pickView();
+      dlg.showModal();
+    },
+  };
+})();
 
 renderAll();
 </script>
