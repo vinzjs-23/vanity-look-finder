@@ -249,6 +249,21 @@
   .live-tab.on { border-color: var(--text); color: var(--text); }
   .live-tab .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); }
   .live-tab .dot.off { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+  .live-amt { position: relative; }
+  .live-amt .slider { margin-top: 6px; }
+  .live-amt.locked .slider { opacity: .4; filter: grayscale(1); }
+  .live-amt .lock-cover { position: absolute; inset: 0; width: 100%; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  /* Premium prompt */
+  dialog.premium-sheet { width: min(400px, 100vw); }
+  .premium-body { display: grid; gap: 10px; padding: var(--size-5); text-align: center; }
+  .premium-body b { font: 700 20px var(--font-head); }
+  .premium-body p { margin: 0; color: var(--text-2); font-size: 15px; }
+  .premium-ico { width: 56px; height: 56px; margin: 0 auto 4px; border-radius: 16px; background: #2a1f2b; color: #ffd98a; display: grid; place-items: center; }
+  .premium-ico svg.i { width: 28px; height: 28px; }
+  .premium-list { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 8px; text-align: left; font-size: 14px; }
+  .premium-list li { display: flex; gap: 8px; align-items: flex-start; }
+  .premium-list svg.i { width: 18px; height: 18px; color: var(--accent); flex: none; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
   .live-note { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--text-2); font-size: 13px; line-height: 1.4; }
   .live-note svg.i { width: 16px; height: 16px; flex: none; margin-top: 1px; color: var(--accent); }
   .live-sw { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: none; }
@@ -301,7 +316,7 @@
   .shared-banner { margin-bottom: var(--size-3); }
   button.link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
   .chip svg.i { width: 14px; height: 14px; }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--ease-out-3); z-index: 50; }
+  .toast { position: fixed; left: 50%; bottom: 24px; width: max-content; max-width: calc(100vw - 32px); text-align: center; transform: translate(-50%, 20px); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 14px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s var(--ease-out-3); z-index: 50; }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
   .panel.flash { animation: flash .9s var(--ease-out-3); }
   @keyframes flash { from { box-shadow: var(--shadow-2), 0 0 0 0 rgb(190 24 93 / .35); } to { box-shadow: var(--shadow-2), 0 0 0 14px rgb(190 24 93 / 0); } }
@@ -367,6 +382,19 @@
     <div class="results" id="results"></div>
   </section>
 </main>
+<dialog class="sheet premium-sheet" id="premiumDlg" aria-labelledby="premiumTitle">
+  <div class="premium-body">
+    <div class="premium-ico"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></div>
+    <b id="premiumTitle">Unlock Vanity Premium</b>
+    <p>Adjust the intensity of each makeup live on the camera, before you take your photo.</p>
+    <ul class="premium-list">
+      <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Live intensity for eyeshadow, blush and lips</li>
+      <li><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>More premium features coming soon</li>
+    </ul>
+    <button class="btn primary" data-premium-buy>Get Premium</button>
+    <button class="btn ghost" data-premium-close>Not now</button>
+  </div>
+</dialog>
 <dialog class="sheet" id="tryon" aria-labelledby="tryonTitle">
   <div class="sheet-in">
     <div class="sheet-head">
@@ -458,9 +486,33 @@ const save = () => { try {
 
 let toastTimer = null;
 function toast(msg) {
-  const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show");
+  const t = document.getElementById("toast");
+  // An open window sits above the page, so show the message inside the top open window
+  const open = [...document.querySelectorAll("dialog[open]")].pop();
+  const host = open || document.body;
+  if (t.parentElement !== host) host.appendChild(t);
+  t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
 }
+// ---------- Premium ----------
+// Placeholder until accounts and payments exist: premium is a flag on this device.
+// For testing only: add ?premium=on or ?premium=off to the link.
+const Premium = (() => {
+  const KEY = "vanity-premium-v1";
+  const q = new URLSearchParams(location.search).get("premium");
+  if (q === "on") localStorage.setItem(KEY, "1");
+  if (q === "off") localStorage.removeItem(KEY);
+  const dlg = document.getElementById("premiumDlg");
+  dlg.addEventListener("click", e => {
+    if (e.target === dlg || e.target.closest("[data-premium-close]")) dlg.close();
+    if (e.target.closest("[data-premium-buy]")) { dlg.close(); toast("Premium is coming soon"); }
+  });
+  return {
+    get on() { return localStorage.getItem(KEY) === "1"; },
+    prompt() { if (!dlg.open) dlg.showModal(); },
+  };
+})();
+
 const PRESETS = {
   basic: ["foundation", "concealer", "powder", "powderblush", "neutralshadow", "mascara", "brow", "nudelip", "balm"],
   none: []
@@ -830,12 +882,22 @@ const TryOnUI = (() => {
     const p = picks[livePart];
     const sws = optionsFor(livePart).map(([k, s]) =>
       `<button class="sw ${p.on && !p.hex && p.key === k ? "sel" : ""}" data-live-sw="${k}" style="background:${s[1]}" title="${s[0]}" aria-label="${s[0]}"></button>`).join("");
+    // Intensity: premium only. Free users see it grayed out at 40%; touching it opens the upgrade prompt.
+    const pro = Premium.on, v = Math.round((pro ? p.amt : LIVE_AMT) * 100);
+    const label = AREAS.find(a => a[0] === livePart)[1];
+    const amt = `<div class="live-amt ${pro ? "" : "locked"}">
+        <label class="slider">Intensity <input type="range" data-live-amt min="5" max="100" value="${v}" aria-label="${label} intensity"${pro ? "" : ` tabindex="-1" aria-disabled="true"`}><span class="amt-val">${v}%</span></label>
+        ${pro ? "" : `<button class="lock-cover" data-premium-lock aria-label="${label} intensity, Premium"></button>`}
+      </div>`;
     return `<div class="live-tabs">${tabs}</div>
-      <div class="live-sw"><button class="sw none ${p.on ? "" : "sel"}" data-live-sw="" title="None" aria-label="No ${livePart}"></button>${sws}</div>`;
+      <div class="live-sw"><button class="sw none ${p.on ? "" : "sel"}" data-live-sw="" title="None" aria-label="No ${livePart}"></button>${sws}</div>
+      ${amt}`;
   }
   function refreshLiveBar() { const el = document.getElementById("liveBar"); if (el) el.innerHTML = liveBarHtml(); }
 
+  let liveStarted = false; // live intensity starts at 40% once per try-on session
   async function cameraView() {
+    if (!liveStarted) { for (const [part] of AREAS) picks[part].amt = LIVE_AMT; liveStarted = true; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       // No camera API: fall back to the phone's own camera picker
       document.getElementById("fileCam").click(); return;
@@ -844,7 +906,7 @@ const TryOnUI = (() => {
       <div class="cam" id="cam"><video id="camVideo" playsinline autoplay muted></video><canvas id="liveCanvas" aria-label="Live makeup preview"></canvas>
         <div class="guide"></div><span class="live-badge" id="liveBadge"><span class="spinner"></span>Starting live makeup…</span>
         <span class="compare-tag">Before</span></div>
-      <div class="live-note">${icon("info")}<span>Live preview shows makeup at 40%. You can adjust the intensity after you take the photo. Hold the picture to see before.</span></div>
+      <div class="live-note">${icon("info")}<span>${Premium.on ? "Adjust each makeup's intensity below, live." : "Live preview shows makeup at 40%. You can adjust the intensity after you take the photo."} Hold the picture to see before.</span></div>
       <div id="liveBar">${liveBarHtml()}</div>
       <div class="shutter-row">
         <button class="btn" data-pick="again">Cancel</button>
@@ -877,8 +939,8 @@ const TryOnUI = (() => {
       ctx.translate(c.width, 0); ctx.scale(-1, 1); // mirror, so it matches the preview
       ctx.drawImage(video, 0, 0, c.width, c.height);
       stopCamera();
-      // The photo starts at the same 40% as the live preview; the sliders adjust it from there
-      for (const [part] of AREAS) picks[part].amt = LIVE_AMT;
+      // The photo starts at the same intensity as the live preview; the sliders adjust it from there
+      if (!Premium.on) for (const [part] of AREAS) picks[part].amt = LIVE_AMT;
       processImage(c);
     });
   }
@@ -912,8 +974,8 @@ const TryOnUI = (() => {
       }
       if (holding || !face) { ctx.drawImage(video, 0, 0, w, h); }
       else {
-        const { col } = current();
-        TRYON.render(canvas, video, face, col, LIVE_AMT); // live preview is always 40%
+        const { col, amt } = current();
+        TRYON.render(canvas, video, face, col, Premium.on ? amt : LIVE_AMT); // free: always 40%
       }
       if (face) { if (!found) { found = true; cam.classList.add("live-on"); } setBadge(""); }
       else setBadge(found ? "Looking for your face…" : `<span class="spinner"></span>Looking for your face…`);
@@ -1076,6 +1138,7 @@ const TryOnUI = (() => {
       document.getElementById("fileLib").click();
       return;
     }
+    if (e.target.closest("[data-premium-lock]")) { Premium.prompt(); return; }
     const lp = e.target.closest("[data-live-part]");
     if (lp) { livePart = lp.dataset.livePart; refreshLiveBar(); return; }
     const ls = e.target.closest("[data-live-sw]");
@@ -1098,6 +1161,12 @@ const TryOnUI = (() => {
   // Custom color: repaint while dragging; rebuild the swatches only once the picker closes
   body.addEventListener("input", e => {
     if (e.target.id === "skinAmt") { skinAmt = e.target.value / 100; draw(); return; }
+    if (e.target.hasAttribute("data-live-amt")) {
+      if (!Premium.on) { e.target.value = Math.round(LIVE_AMT * 100); Premium.prompt(); return; }
+      const v = e.target.value / 100; picks[livePart].amt = v;
+      const lbl = e.target.parentElement.querySelector(".amt-val"); if (lbl) lbl.textContent = Math.round(v * 100) + "%";
+      return; // the live loop picks up the new strength on its next frame
+    }
     if (e.target.dataset.amt) {
       const v = e.target.value / 100; picks[e.target.dataset.amt].amt = v;
       const lbl = e.target.parentElement.querySelector(".amt-val"); if (lbl) lbl.textContent = Math.round(v * 100) + "%";
@@ -1122,7 +1191,7 @@ const TryOnUI = (() => {
 
   return {
     open(id) {
-      lookId = id; initPicks(id);
+      lookId = id; initPicks(id); liveStarted = false;
       const L = LOOKS.find(l => l.id === id);
       document.getElementById("tryonTitle").textContent = `Try on ${L.name}`;
       document.getElementById("tryonSub").textContent = tone ? `Shades for ${TONES.find(t => t.id === tone).name.toLowerCase()} skin${undertone ? `, ${undertone}` : ""}` : "Medium shades";
