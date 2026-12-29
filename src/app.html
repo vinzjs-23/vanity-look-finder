@@ -988,12 +988,16 @@ const TryOnUI = (() => {
     const c = canvas.getContext("2d");
     const u = Math.max(10, Math.round(Math.min(canvas.width, canvas.height) * 0.034)); // size unit
     const head = `700 ${u}px "Plus Jakarta Sans", "Inter", system-ui, sans-serif`;
-    const sub = `500 ${Math.round(u * 0.62)}px "Inter", system-ui, sans-serif`;
     c.save();
     c.font = head; const nameW = c.measureText("Vanity").width;
-    c.font = sub; const lookW = c.measureText(tagline).width;
+    // Tagline: sized so it is never wider than "Vanity"
+    let subPx = u * 0.5;
+    c.font = `500 ${subPx}px "Inter", system-ui, sans-serif`;
+    const tw = c.measureText(tagline).width;
+    if (tw > nameW) subPx *= nameW / tw;
+    const sub = `500 ${subPx.toFixed(2)}px "Inter", system-ui, sans-serif`;
     const mark = u * 1.6, padX = u * 0.55, padY = u * 0.45, gap = u * 0.5;
-    const textW = Math.max(nameW, lookW);
+    const textW = nameW;
     const bw = padX + mark + gap + textW + padX * 1.2, bh = mark + padY * 2;
     const m = u * 0.8, x = canvas.width - bw - m, y = canvas.height - bh - m;
     const round = (x, y, w, h, r) => { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); };
