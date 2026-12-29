@@ -48,6 +48,11 @@ const TRYON = (() => {
       lowRing:  [359, 255, 339, 254, 253, 252, 256, 341, 463] },
   ];
   const CHEEKS = [{ c: 50, edge: 234, eye: 33, mouth: 61 }, { c: 280, edge: 454, eye: 263, mouth: 291 }];
+  // Outline of the face, and the features the skin filter must leave sharp
+  const FACE_OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152,
+    148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  const BROWS = [[70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]];
+  const NOSTRILS = [[98, 97, 2, 326, 327, 294, 278, 344, 440, 275, 4, 45, 220, 115, 48, 64]];
 
   const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
   const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -219,6 +224,72 @@ const TRYON = (() => {
     return softLayer(w, h, Math.max(1.5, faceW * 0.008), c => { c.beginPath(); polyPath(c, outer); polyPath(c, inner); c.fill("evenodd"); });
   }
 
+  // ---------- Skin filter ----------
+  // Edge-preserving smoothing: each skin pixel moves toward a blurred copy, but only where the two
+  // are similar (pores, fine texture, uneven tone). Strong edges (eyes, brows, lips, nostrils, hairline)
+  // keep their detail, and those features are also masked out. Plus a gentle brightening.
+  let skinCache = null; // { landmarks, w, h, mask, orig, blur, box, out: { strength, canvas } }
+  function skinData(img, landmarks, w, h) {
+    if (skinCache && skinCache.landmarks === landmarks && skinCache.w === w && skinCache.h === h) return skinCache;
+    const P = i => ({ x: landmarks[i].x * w, y: landmarks[i].y * h });
+    const faceW = dist(P(234), P(454));
+    const oval = FACE_OVAL.map(P);
+    // Mask: face oval, minus eyes (lashes included), brows, lips and nostrils
+    const mask = softLayer(w, h, faceW * 0.025, c => {
+      c.beginPath(); polyPath(c, oval); c.fill();
+      c.globalCompositeOperation = "destination-out";
+      for (const eye of EYES) { c.beginPath(); polyPath(c, [...eye.crease.map(P), ...[...eye.lowRing.map(P)].reverse()]); c.fill(); }
+      for (const b of BROWS) { c.beginPath(); polyPath(c, b.map(P)); c.fill(); }
+      c.beginPath(); polyPath(c, LIPS_OUT.map(P)); c.fill();
+      for (const n of NOSTRILS) { c.beginPath(); polyPath(c, n.map(P)); c.fill(); }
+      c.globalCompositeOperation = "source-over";
+    });
+    // Only process the box around the face
+    const xs = oval.map(p => p.x), ys = oval.map(p => p.y);
+    const box = { x: Math.max(0, Math.floor(Math.min(...xs))), y: Math.max(0, Math.floor(Math.min(...ys))) };
+    box.w = Math.min(w, Math.ceil(Math.max(...xs))) - box.x; box.h = Math.min(h, Math.ceil(Math.max(...ys))) - box.y;
+    if (box.w < 4 || box.h < 4) return (skinCache = { landmarks, w, h, box: null });
+    const base = newCanvas(w, h); base.getContext("2d").drawImage(img, 0, 0, w, h);
+    // Blurred copy by scaling down in steps and back up (cheap, and works in every browser)
+    const r = Math.max(2, faceW * 0.018);
+    let cur = base, cw = w, ch = h;
+    const steps = [];
+    while (cw / 2 >= w / r) { cw = Math.max(1, Math.round(cw / 2)); ch = Math.max(1, Math.round(ch / 2)); const s = newCanvas(cw, ch), sc = s.getContext("2d"); sc.imageSmoothingQuality = "high"; sc.drawImage(cur, 0, 0, cw, ch); steps.push(s); cur = s; }
+    for (let i = steps.length - 2; i >= -1; i--) {
+      const target = i >= 0 ? steps[i] : newCanvas(w, h);
+      const tc = target.getContext("2d"); tc.imageSmoothingQuality = "high"; tc.clearRect(0, 0, target.width, target.height); tc.drawImage(cur, 0, 0, target.width, target.height);
+      cur = target;
+    }
+    const get = cv => cv.getContext("2d").getImageData(box.x, box.y, box.w, box.h);
+    skinCache = { landmarks, w, h, box, mask: get(mask).data, orig: get(base), blur: get(cur).data, out: null };
+    return skinCache;
+  }
+
+  // Returns a canvas with the skin filter applied (or the plain image when strength is 0)
+  function enhancedBase(img, landmarks, w, h, strength) {
+    const s = skinData(img, landmarks, w, h);
+    if (!s.box) return img;
+    if (s.out && s.out.strength === strength) return s.out.canvas;
+    const canvas = newCanvas(w, h), ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, w, h);
+    const o = s.orig.data, b = s.blur, m = s.mask;
+    const out = new ImageData(new Uint8ClampedArray(o), s.box.w, s.box.h), d = out.data;
+    const sigma2 = 2 * 22 * 22;
+    for (let j = 0; j < d.length; j += 4) {
+      const k = (m[j + 3] / 255) * strength;
+      if (k < 0.01) continue;
+      const dr = b[j] - o[j], dg = b[j + 1] - o[j + 1], db = b[j + 2] - o[j + 2];
+      const diff = (Math.abs(dr) + Math.abs(dg) + Math.abs(db)) / 3;
+      const wgt = k * 0.9 * Math.exp(-(diff * diff) / sigma2);
+      let r = o[j] + dr * wgt, g = o[j + 1] + dg * wgt, bl = o[j + 2] + db * wgt;
+      const lift = 0.07 * k; // gentle brightening
+      d[j] = r + (255 - r) * lift; d[j + 1] = g + (255 - g) * lift; d[j + 2] = bl + (255 - bl) * lift * 0.9;
+    }
+    ctx.putImageData(out, s.box.x, s.box.y);
+    s.out = { strength, canvas };
+    return canvas;
+  }
+
   let cache = null; // { landmarks, w, h, eyes, blush, lips }
   function masks(landmarks, w, h) {
     if (cache && cache.landmarks === landmarks && cache.w === w && cache.h === h) return cache;
@@ -228,30 +299,35 @@ const TRYON = (() => {
     return cache;
   }
 
-  // colors: { lips, blush, eyes } as hex (or null to skip); amount: 0..1
-  function render(canvas, img, landmarks, colors, amount) {
+  // colors: { lips, blush, eyes } as hex (or null to skip)
+  // amount: 0..1 for all areas, or { eyes, blush, lips } with a strength per area
+  // skin: skin filter strength 0..1
+  function render(canvas, img, landmarks, colors, amount, skin = 0) {
     const w = canvas.width, h = canvas.height, ctx = canvas.getContext("2d");
     ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(img, 0, 0, w, h);
-    if (!landmarks || amount <= 0) return;
+    ctx.drawImage(landmarks && skin > 0 ? enhancedBase(img, landmarks, w, h, Math.round(skin * 100) / 100) : img, 0, 0, w, h);
+    if (!landmarks) return;
+    const A = typeof amount === "number" ? { eyes: amount, blush: amount, lips: amount } : (amount || {});
+    const on = part => colors[part] && A[part] > 0;
+    if (!on("eyes") && !on("blush") && !on("lips")) return;
     const m = masks(landmarks, w, h);
 
-    if (colors.eyes) {
-      const layer = colored(m.eyes, colors.eyes);
-      blend(ctx, layer, "multiply", 0.85 * amount);  // depth
-      blend(ctx, layer, "color", 0.25 * amount);     // hue
-      blend(ctx, layer, "soft-light", 0.3 * amount); // lets light shades show on deeper skin
+    if (on("eyes")) {
+      const layer = colored(m.eyes, colors.eyes), a = A.eyes;
+      blend(ctx, layer, "multiply", 0.85 * a);  // depth
+      blend(ctx, layer, "color", 0.25 * a);     // hue
+      blend(ctx, layer, "soft-light", 0.3 * a); // lets light shades show on deeper skin
     }
-    if (colors.blush) {
-      const layer = colored(m.blush, colors.blush);
-      blend(ctx, layer, "soft-light", 0.75 * amount);
-      blend(ctx, layer, "multiply", 0.18 * amount);
+    if (on("blush")) {
+      const layer = colored(m.blush, colors.blush), a = A.blush;
+      blend(ctx, layer, "soft-light", 0.75 * a);
+      blend(ctx, layer, "multiply", 0.18 * a);
     }
-    if (colors.lips) {
-      const layer = colored(m.lips, colors.lips);
-      blend(ctx, layer, "color", 0.8 * amount);
-      blend(ctx, layer, "multiply", 0.45 * amount);
-      blend(ctx, layer, "source-over", 0.12 * amount);
+    if (on("lips")) {
+      const layer = colored(m.lips, colors.lips), a = A.lips;
+      blend(ctx, layer, "color", 0.8 * a);
+      blend(ctx, layer, "multiply", 0.45 * a);
+      blend(ctx, layer, "source-over", 0.12 * a);
     }
   }
 

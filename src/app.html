@@ -252,6 +252,16 @@
   .switch.on { background: var(--accent); }
   .switch.on::after { transform: translateX(16px); }
   .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .area-note { font-size: 13px; color: var(--text-3); }
+  .area .slider { margin-top: 12px; }
+  .amt-val { width: 40px; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
+  /* Save screen */
+  .save-preview { display: block; width: 100%; height: auto; border-radius: var(--r); -webkit-touch-callout: default; user-select: auto; -webkit-user-select: auto; }
+  .save-hint { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; background: var(--accent-soft); color: var(--text); font-size: 14px; margin-top: var(--size-3); }
+  .save-hint svg.i { color: var(--accent); flex: none; margin-top: 1px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-2); margin-bottom: var(--size-3); }
+  .seg button { height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2); font: 600 14px var(--font-body, inherit); cursor: pointer; }
+  .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); }
   .sw { width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer; position: relative; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); transition: transform .12s; }
   .sw:hover { transform: scale(1.08); }
   .sw.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
@@ -661,7 +671,7 @@ async function shareLook(id) {
 // ---------- Try it on me ----------
 const TryOnUI = (() => {
   const dlg = document.getElementById("tryon"), body = document.getElementById("tryonBody");
-  let lookId = null, img = null, landmarks = null, amount = 0.8;
+  let lookId = null, img = null, landmarks = null;
   const AREAS = [["eyes", "Eyeshadow"], ["blush", "Blush"], ["lips", "Lips"]];
   // Per area: on/off, and either a shade key (from SHADES) or a custom hex color
   let picks = {};
@@ -669,7 +679,7 @@ const TryOnUI = (() => {
   function initPicks(id) {
     const map = TRYON_SHADES[id] || {};
     picks = {};
-    for (const [part] of AREAS) picks[part] = { on: !!map[part], key: map[part] || TRYON_OPTIONS[part][0], hex: null };
+    for (const [part] of AREAS) picks[part] = { on: !!map[part], key: map[part] || TRYON_OPTIONS[part][0], hex: null, amt: 0.8 };
   }
   const currentShade = part => {
     const p = picks[part];
@@ -683,8 +693,17 @@ const TryOnUI = (() => {
     return keys.map(k => [k, shadeFor(k)]).filter(([, s]) => !seen.has(s[1]) && seen.add(s[1]));
   }
 
+  let skinOn = false, skinAmt = 0.6;
+  function skinHtml() {
+    return `<div class="area ${skinOn ? "" : "off"}">
+      <div class="area-head"><b>Skin filter</b><span class="area-shade">${skinOn ? "Smooth & brighten" : "Off"}</span>
+        <button class="switch ${skinOn ? "on" : ""}" data-skin role="switch" aria-checked="${skinOn}" aria-label="Skin filter on or off"></button></div>
+      ${skinOn ? `<label class="slider" style="margin-top:0">Strength <input type="range" id="skinAmt" min="5" max="100" value="${Math.round(skinAmt * 100)}"></label>` : `<div class="area-note">Softens skin texture and evens tone. Eyes, brows and lips stay sharp.</div>`}
+    </div>`;
+  }
+
   function areasHtml() {
-    return AREAS.map(([part, label]) => {
+    return skinHtml() + AREAS.map(([part, label]) => {
       const p = picks[part], cur = currentShade(part);
       const sw = optionsFor(part).map(([k, s]) =>
         `<button class="sw ${!p.hex && p.key === k ? "sel" : ""}" data-sw="${part}" data-key="${k}" style="background:${s[1]}" title="${s[0]}" aria-label="${s[0]}"></button>`).join("");
@@ -693,7 +712,9 @@ const TryOnUI = (() => {
           <button class="switch ${p.on ? "on" : ""}" data-toggle="${part}" role="switch" aria-checked="${p.on}" aria-label="${label} on or off"></button></div>
         <div class="swatches">${sw}
           <label class="sw custom ${p.hex ? "sel" : ""}" title="Pick any color"><span>+</span><input type="color" data-custom="${part}" value="${p.hex || cur[1]}" aria-label="Custom ${label.toLowerCase()} color"></label>
-        </div></div>`;
+        </div>
+        ${p.on ? `<label class="slider">Intensity <input type="range" data-amt="${part}" min="5" max="100" value="${Math.round(p.amt * 100)}" aria-label="${label} intensity"><span class="amt-val">${Math.round(p.amt * 100)}%</span></label>` : ""}
+        </div>`;
     }).join("");
   }
   function refreshAreas() { const el = document.getElementById("areas"); if (el) el.innerHTML = areasHtml(); }
@@ -724,10 +745,9 @@ const TryOnUI = (() => {
       <div class="stage" id="stage"><canvas id="tryCanvas"></canvas><span class="compare-tag">Before</span></div>
       <div class="hint-compare">Press and hold the photo to see before</div>
       <div class="areas" id="areas">${areasHtml()}</div>
-      <label class="slider">Intensity <input type="range" id="amount" min="0" max="100" value="${Math.round(amount * 100)}"></label>
       <div class="sheet-foot">
         <button class="btn" data-pick="again">${icon("image")}New photo</button>
-        <button class="btn primary" data-act="save-img">${icon("download")}Save image</button>
+        <button class="btn primary" data-act="save-img">${icon("download")}Save photo</button>
       </div>
       <div class="privacy">${icon("shield")}<span>Shades are a preview. Real products look different depending on light and finish.</span></div>`;
     const canvas = document.getElementById("tryCanvas");
@@ -737,14 +757,18 @@ const TryOnUI = (() => {
     const before = on => { stage.classList.toggle("comparing", on); on ? TRYON.render(canvas, img, landmarks, {}, 0) : draw(); };
     stage.addEventListener("pointerdown", () => before(true));
     ["pointerup", "pointerleave", "pointercancel"].forEach(ev => stage.addEventListener(ev, () => before(false)));
-    document.getElementById("amount").addEventListener("input", e => { amount = e.target.value / 100; draw(); });
+  }
+  // Current colors and per-area strengths, for drawing
+  function current() {
+    const col = {}, amt = {};
+    for (const [part] of AREAS) { col[part] = picks[part].on ? currentShade(part)[1] : null; amt[part] = picks[part].amt; }
+    return { col, amt };
   }
 
   function draw() {
     const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
-    const col = {};
-    for (const [part] of AREAS) col[part] = picks[part].on ? currentShade(part)[1] : null;
-    TRYON.render(canvas, img, landmarks, col, amount);
+    const { col, amt } = current();
+    TRYON.render(canvas, img, landmarks, col, amt, skinOn ? skinAmt : 0);
   }
 
   // Load the photo, shrinking it to a size phones handle well, honoring EXIF rotation
@@ -829,17 +853,83 @@ const TryOnUI = (() => {
     stageView();
   }
 
-  function saveImage() {
-    const canvas = document.getElementById("tryCanvas"); if (!canvas) return;
-    const name = `vanity-${lookId}.jpg`;
-    canvas.toBlob(async blob => {
-      const file = new File([blob], name, { type: "image/jpeg" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], title: "My Vanity look" }); return; } catch (e) { if (e.name === "AbortError") return; }
-      }
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    }, "image/jpeg", 0.92);
+  // ----- Save screen -----
+  let saveMode = "after", saveBlob = null;
+
+  function finalCanvas() {
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+    const { col, amt } = current();
+    TRYON.render(c, img, landmarks, col, amt, skinOn ? skinAmt : 0);
+    return c;
+  }
+
+  // Build the picture to save: the result alone, or before & after together
+  function composeSave() {
+    const after = finalCanvas(), w = img.width, h = img.height;
+    const L = LOOKS.find(l => l.id === lookId);
+    let out;
+    if (saveMode === "compare") {
+      const side = h >= w; // portrait photos sit side by side, landscape ones stack
+      const gap = Math.round(Math.max(w, h) * 0.012);
+      out = document.createElement("canvas");
+      out.width = side ? w * 2 + gap : w; out.height = side ? h : h * 2 + gap;
+      const c = out.getContext("2d");
+      c.fillStyle = "#fff"; c.fillRect(0, 0, out.width, out.height);
+      c.drawImage(img, 0, 0, w, h);
+      c.drawImage(after, side ? w + gap : 0, side ? 0 : h + gap);
+      const fs = Math.round(Math.min(w, h) * 0.05);
+      const label = (t, x, y) => {
+        c.font = `700 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`;
+        const tw = c.measureText(t).width, px = fs * 0.6, bh = fs * 1.6;
+        c.fillStyle = "rgba(0,0,0,.55)"; c.beginPath(); c.roundRect ? c.roundRect(x, y, tw + px * 2, bh, bh / 2) : c.rect(x, y, tw + px * 2, bh); c.fill();
+        c.fillStyle = "#fff"; c.textBaseline = "middle"; c.fillText(t, x + px, y + bh / 2);
+      };
+      const m = fs * 0.8;
+      label("Before", m, m);
+      label("After", (side ? w + gap : 0) + m, (side ? 0 : h + gap) + m);
+    } else {
+      out = after;
+    }
+    // Small credit in the corner
+    const c = out.getContext("2d"), fs = Math.round(Math.min(out.width, out.height) * 0.028);
+    c.font = `600 ${fs}px "Plus Jakarta Sans", system-ui, sans-serif`; c.textAlign = "right"; c.textBaseline = "bottom";
+    c.fillStyle = "rgba(0,0,0,.35)"; c.fillText(`${L.name} · Vanity`, out.width - fs + 1, out.height - fs * 0.7 + 1);
+    c.fillStyle = "rgba(255,255,255,.9)"; c.fillText(`${L.name} · Vanity`, out.width - fs, out.height - fs * 0.7);
+    return out;
+  }
+
+  function saveView() {
+    const out = composeSave();
+    const url = out.toDataURL("image/jpeg", 0.92);
+    saveBlob = null;
+    out.toBlob(b => { saveBlob = b; }, "image/jpeg", 0.92);
+    const touch = matchMedia("(pointer: coarse)").matches;
+    body.innerHTML = `
+      <div class="seg" role="tablist">
+        <button class="${saveMode === "after" ? "on" : ""}" data-save-mode="after">My look</button>
+        <button class="${saveMode === "compare" ? "on" : ""}" data-save-mode="compare">Before & after</button>
+      </div>
+      <img class="save-preview" id="savePreview" src="${url}" alt="Your try-on picture">
+      ${touch ? `<div class="save-hint">${icon("download")}<span><b>Press and hold the photo</b>, then tap <b>Save to Photos</b> (iPhone) or <b>Download image</b> (Android).</span></div>` : ""}
+      <div class="sheet-foot">
+        <button class="btn" data-act="save-back">Back to editing</button>
+        <button class="btn primary" data-act="save-file">${icon(navigator.canShare ? "share" : "download")}${navigator.canShare ? "Share or save" : "Download"}</button>
+      </div>`;
+  }
+
+  async function saveFile() {
+    const name = `vanity-${lookId}${saveMode === "compare" ? "-before-after" : ""}.jpg`;
+    const blob = saveBlob || await new Promise(r => composeSave().toBlob(r, "image/jpeg", 0.92));
+    const file = new File([blob], name, { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: "My Vanity look" }); return; }
+      catch (e) { if (e.name === "AbortError") return; }
+    }
+    // Download link (desktop and most Android browsers)
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (matchMedia("(pointer: coarse)").matches) toast("If nothing downloaded, press and hold the photo to save it");
   }
 
   body.addEventListener("click", e => {
@@ -851,14 +941,25 @@ const TryOnUI = (() => {
       document.getElementById("fileLib").click();
       return;
     }
+    if (e.target.closest("[data-skin]")) { skinOn = !skinOn; refreshAreas(); draw(); return; }
     const t = e.target.closest("[data-toggle]");
     if (t) { const p = picks[t.dataset.toggle]; p.on = !p.on; refreshAreas(); draw(); return; }
     const s = e.target.closest("[data-sw]");
     if (s) { const p = picks[s.dataset.sw]; p.key = s.dataset.key; p.hex = null; p.on = true; refreshAreas(); draw(); return; }
-    if (e.target.closest("[data-act='save-img']")) saveImage();
+    if (e.target.closest("[data-act='save-img']")) { saveView(); body.scrollTop = 0; return; }
+    const sm = e.target.closest("[data-save-mode]");
+    if (sm) { saveMode = sm.dataset.saveMode; saveView(); return; }
+    if (e.target.closest("[data-act='save-back']")) { stageView(); return; }
+    if (e.target.closest("[data-act='save-file']")) saveFile();
   });
   // Custom color: repaint while dragging; rebuild the swatches only once the picker closes
   body.addEventListener("input", e => {
+    if (e.target.id === "skinAmt") { skinAmt = e.target.value / 100; draw(); return; }
+    if (e.target.dataset.amt) {
+      const v = e.target.value / 100; picks[e.target.dataset.amt].amt = v;
+      const lbl = e.target.parentElement.querySelector(".amt-val"); if (lbl) lbl.textContent = Math.round(v * 100) + "%";
+      draw(); return;
+    }
     const c = e.target.closest("[data-custom]"); if (!c) return;
     const part = c.dataset.custom, p = picks[part]; p.hex = c.value; p.on = true;
     const area = c.closest(".area");
